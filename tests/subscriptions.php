@@ -281,5 +281,9 @@ check($saved['state']==='suspended' && $saved['data']['key_action']==='disabled'
 $_POST=['bv_admin'=>'pin_check','subscription'=>$saved['id'],'pin'=>'000123']; $handle->invoke($admin);
 check(!str_contains(json_encode($e->store->list('event',$saved['id'])),'000123'),'Staff PIN check does not log plaintext PIN');
 $_POST=[]; $_GET=[];
+$GLOBALS['test_caps']=['bilvask_subscriptions'=>true];
+check(str_contains($front->render(),'value="intended@example.test"'),'Authenticated staff test form reuses the approved recipient');
+$GLOBALS['test_caps']=[];
+check(!str_contains($front->render(),'value="intended@example.test"'),'Public signup never exposes the configured test mailbox');
 echo "\n$count assertions passed. Provider, database and mail adapters simulated; no network or live payments.\n";
 }

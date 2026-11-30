@@ -142,7 +142,11 @@ final class Front {
         <h2>Tekna test-hald</h2><p>Bert góðkendur test-teldupostur kann nýtast. Tú stovnar ikki brúkarakontu.</p>
         <form method="post" class="bv-signup"><input type="hidden" name="bv_action" value="signup"><input type="hidden" name="bv_csrf" value="<?php echo esc_attr($this->csrf()); ?>">
         <label>Vaskipakki<select name="plan" required><?php foreach ($this->e->products() as $key=>$p) if (!empty($p['active'])) echo '<option '.selected(sanitize_key($_POST['plan']??$_GET['plan']??''),$key,false).' value="'.esc_attr($key).'">'.esc_html($p['name'].' — '.number_format($p['price']/100,2,',','.').' kr./mán.').'</option>'; ?></select></label>
-        <?php foreach (['name'=>'Fornavn','surname'=>'Eftirnavn','phone'=>'Telefon','email'=>'Teldupostur','plate'=>'Nummarpláta'] as $key=>$label) echo $this->field($key,$label,$key==='email'?'email':($key==='phone'?'tel':'text'),sanitize_text_field(wp_unslash($_POST[$key]??''))); ?>
+        <?php foreach (['name'=>'Fornavn','surname'=>'Eftirnavn','phone'=>'Telefon','email'=>'Teldupostur','plate'=>'Nummarpláta'] as $key=>$label) {
+            // Staff testing reuses the approved recipient without exposing it to public visitors.
+            $default=$key==='email' && current_user_can('bilvask_subscriptions')?get_option('bilvask_sub_test_email',''):'';
+            echo $this->field($key,$label,$key==='email'?'email':($key==='phone'?'tel':'text'),sanitize_text_field(wp_unslash($_POST[$key]??$default)));
+        } ?>
         <label>Seks-siffrað eyðmerkingarkota<input id="bv-pin" name="pin" pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="off" value="<?php $submittedPin=$_POST['pin']??''; echo esc_attr(is_string($submittedPin) && preg_match('/^[0-9]{6}$/D',$submittedPin)?$submittedPin:sprintf('%06d',random_int(0,999999))); ?>" required></label>
         <p>Kotan er bert til eyðmerking í vaskihøllini — ikki til innritan á netinum. Tú kanst skriva tína egnu.</p>
         <label class="bv-check"><input type="checkbox" name="pin_saved" <?php checked(!empty($_POST['pin_saved'])); ?> required> Eg havi goymt mína seks-siffraðu kotu.</label>
