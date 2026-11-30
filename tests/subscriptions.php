@@ -59,10 +59,11 @@ function sanitize_text_field($value) { return trim(strip_tags($value)); }
 function sanitize_key($value) { return preg_replace('/[^a-z0-9_-]/','',strtolower($value)); }
 function is_email($value) { return filter_var($value,FILTER_VALIDATE_EMAIL)!==false; }
 function is_wp_error($value) { return $value instanceof Exception; }
-function wp_mail($to,$subject,$body) { global $mails; $mails[]=compact('to','subject','body'); return true; }
+function wp_mail($to,$subject,$body,$headers=[]) { global $mails; $mails[]=compact('to','subject','body','headers'); return true; }
 function wp_remote_request($url,$args) { global $requests,$responses; $requests[]=compact('url','args'); if (!$responses) throw new RuntimeException('Simulated timeout'); $response=array_shift($responses); return is_callable($response)?$response($url,$args):$response; }
 function wp_remote_retrieve_response_code($r) { return $r['code']; }
 function wp_remote_retrieve_body($r) { return json_encode($r['body']); }
+function remove_action(...$args) {}
 function add_action(...$args) { $GLOBALS['test_actions'][$args[0]][]=$args[1]; }
 function wp_timezone() { return new DateTimeZone('Atlantic/Faroe'); }
 function plugins_url($path,$file='') { return home_url('/wp-content/plugins/bilvask-subscriptions/'.ltrim($path,'./')); }
@@ -412,5 +413,11 @@ foreach (['overview','subscriptions','service','orders','products','templates','
 
 $_GET=[]; $_POST=[];
 
+$layout=\Bilvask\Subscriptions\MailTemplates::html('verify','Vátta <script>','Hey Anna'."\n\n".'Slóð: '.home_url('/?bilvask-hald=1&verify=SECRET')."\n\n".'<img src=x onerror=alert(1)>');
+check(str_contains($layout,'max-width:600px') && str_contains($layout,'font:400 16px/1.65 Arial'),'Subscription email uses a responsive branded layout and readable typography');
+check(!str_contains($layout,'<script>') && !str_contains($layout,'<img src=x'),'Email layout escapes customer and edited template content');
+check(str_contains($layout,'Vátta teldupost og halt fram') && str_contains($layout,'verify=SECRET'),'Secure verification action remains usable in HTML email');
+check(!str_contains($layout,'<script src') && !str_contains($layout,'<img '),'Email layout contains no remote tracking assets');
+check(str_contains(file_get_contents(__DIR__.'/../wordpress/bilvask-subscriptions/includes/Engine.php'),"home_url('/solutreytir/')") && !str_contains(file_get_contents(__DIR__.'/../wordpress/bilvask-subscriptions/includes/Engine.php'),"file_get_contents(__DIR__.'/../terms.txt')"),'Receipts link to sales terms instead of emailing unfinished Markdown draft');
 echo "\n$count assertions passed. Provider, database and mail adapters simulated; no network or live payments.\n";
 }

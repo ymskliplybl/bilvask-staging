@@ -221,3 +221,13 @@ Staging plugin ZIP replacement visibly completed from 0.2.7 to 0.2.8. Artifact S
 - Subscription template editor now displays editable event-specific subjects, introductions and closing text. Existing custom templates are preserved; untouched legacy wrappers use the new defaults. Mandatory message facts, deadlines and private links remain protected. Contact templates and transport unchanged.
 - Fresh Gull signup QPTEST28 created subscription #53. Verification email to info@mediatron.dk displayed transport_accepted in Admin log; no inbox-delivery claim. Browser check confirmed new pending-email panel and real editable template wording.
 - Fresh payment, automatic success-page transition, paid Admin record and receipt/handover emails remain PENDING user email verification in IAB. Do not claim this new checkout passed.
+
+
+## 0.2.9 — subscription email presentation (2026-11-30)
+
+Staging WP Admin replacement visibly succeeded, 0.2.8 → 0.2.9. ZIP SHA256 9f33adf47fb8019fc2759ea1a398e1e6fccdf9dbfa4f7a31252a3d87e34c3a65. Prior ZIP is retained for code rollback; no database migration.
+
+- Per-message HTML delivery with inline Arial typography, 600px responsive table layout, heading, staging banner, own-site action buttons and company/contact footer; plaintext AltBody scoped to the synchronous send. No remote images or tracking. Edited text is escaped. SMTP, recipients, event timing/deduplication, contact emails and payment logic unchanged.
+- Receipt no longer appends unfinished internal Markdown terms; includes cancellation summary and staging Sølutreytir link. Customer template wording remains editable; essential facts/links preserved. HTML and text previews available in Admin, with sandboxed HTML preview.
+- 131 simulated assertions and existing JS payment-return checks pass. Browser observed new Admin guidance and formatted verification-email preview, including narrow/mobile viewport. Actual inbox rendering and multipart delivery remain unverified; no new email was sent in this presentation update.
+- QPTEST28 #53 remains unverified. Previously logged verification email accepted at 30 November 22:05 Atlantic/Faroe (23:05 Europe/Copenhagen); transport acceptance is not inbox delivery. Fresh checkout payment test remains pending. Production and Starvsportal2 source/configuration untouched.

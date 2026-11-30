@@ -61,8 +61,11 @@ final class Engine {
         $subject=$rendered['subject']; $body=$rendered['body'];
         $m=$this->store->create('mail',$ref,'sending',['to'=>$to,'subject'=>$subject,'event'=>$event,'at'=>time(),'body'=>MailTemplates::redact($body)],$owner);
         self::$sendingPrivateMail=true;
-        try { $ok=wp_mail($to,'[BILVASK TEST] '.$subject,$body); }
-        finally { self::$sendingPrivateMail=false; }
+        $plainBody=$body;
+        $alternate=static function($mailer) use($plainBody): void { $mailer->AltBody=$plainBody; };
+        add_action('phpmailer_init',$alternate);
+        try { $ok=wp_mail($to,'[BILVASK TEST] '.$subject,MailTemplates::html($event,$subject,$body),['Content-Type: text/html; charset=UTF-8']); }
+        finally { remove_action('phpmailer_init',$alternate); self::$sendingPrivateMail=false; }
         $m['state']=$ok?'transport_accepted':'failed'; $this->store->save($m);
     }
     public function accessBody(int $owner): string {
@@ -196,7 +199,7 @@ final class Engine {
             $body=$s['data']['product']['name'].' · '.$s['data']['plate']."\n".number_format($o['data']['amount']/100,2,',','.')." DKK við 25% MVG (MVG ".number_format($o['data']['vat']/100,2,',','.').")\nFrá ".Rules::local($o['data']['coverage_start'])->format('d-m-Y').' til '.Rules::local($o['data']['end']-1)->format('d-m-Y')."\nBílegging: ".$o['id']."\nNæsta vanliga mánaðargjald: ".number_format($s['data']['base']/100,2,',','.')." kr. tann ".Rules::local($o['data']['end'])->format('d-m-Y')."\n";
             if ($o['data']['initial']) {
                 $body.="Tú kanst heinta tín talgilduga lykil í móttøkuni í Vaskihøllini. Minst til at goyma teldupostin við innritan, og tínari 6-tals kotu\nInnritan er trygga slóðin, ikki eitt loyniorð.\n";
-                $body.="Uppsøgn: verandi mánaður og næsti mánaður.\nTreytir (test-uppskot):\n".file_get_contents(__DIR__.'/../terms.txt');
+                $body.="Uppsøgn: verandi mánaður og næsti mánaður.\nPrísir eru við 25% MVG.\nSølutreytir: ".home_url('/solutreytir/')."\n";
             }
             $this->email($s['id'],'receipt:'.$o['id'],$o['data']['initial']?'Títt hald hjá Bilvask.fo er virkið':'Gjaldsváttan',$body.$this->accessBody($s['id']));
             if ($o['data']['initial']) $this->email($s['id'],'handover','Pending Customer Service',"Paid TEST order ".$o['id']."\n".$s['data']['name'].' '.$s['data']['surname']."\n".$s['data']['phone']."\n".$s['data']['email']."\n".$s['data']['plate']."\n".admin_url('admin.php?page=bilvask-subscriptions'),true);
