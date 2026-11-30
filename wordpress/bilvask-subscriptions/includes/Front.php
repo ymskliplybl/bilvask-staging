@@ -34,7 +34,7 @@ final class Front {
         status_header(200);
         echo '<!doctype html><html lang="fo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mánaðarhald · Bilvask.fo staging</title>';
         // Private token pages must not run third-party analytics injected by wp_head/footer.
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.1.2"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main></body></html>'; exit;
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.1.2"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.7" defer></script></body></html>'; exit;
     }
     private function handle(): void {
         if (!Gateway::staging()) throw new \RuntimeException('Staging only.');
@@ -95,6 +95,28 @@ final class Front {
                 $this->notice='Eyðmerkingarkotan er dagførd. Goym hana væl.'; break;
         }
     }
+    private function paymentResult(array $s): string {
+        $d=$s['data'];
+        $state='pending';
+        $message='Vit bíða eftir gjaldsváttan frá Quickpay. Støðan verður dagførd sjálvvirkandi. Byrja ikki gjaldið av nýggjum, meðan vit kanna støðuna.';
+        if (in_array($s['state'],['active','cancellation_scheduled'],true) && $d['paid_through']>time()) {
+            $state='paid'; $message='Gjaldið fyri haldstíðarskeiðið er váttað. Títt hald er virkið.';
+        } elseif (!empty($d['review']) || $s['state']==='ended') {
+            $state='review'; $message='Kundatænastan skal kanna gjaldið og haldið. Send ikki gjaldið aftur.';
+        } else {
+            $pending=false; $failed=false;
+            foreach ($this->e->store->list('attempt',$s['id']) as $attempt) {
+                if (in_array($attempt['state'],['sending','uncertain','pending','authorized'],true)) $pending=true;
+                if ($attempt['state']==='failed') $failed=true;
+            }
+            if (!$pending && $failed) {
+                $state='failed'; $message='Gjaldið eydnaðist ikki. Haldið er ikki virkið. Kanna fráboðanina í teldupostinum ella set teg í samband við kundatænastuna.';
+            } elseif (!$pending && empty($d['paid_through']) && $d['quote']['expires']<=time()) {
+                $state='quote_expired'; $message='Prísdømið er útgingið. Dagfør prísdømið niðanfyri og góðkenn tað, áðrenn tú heldur fram. Eingin nýggj gjaldsroynd verður gjørd við at kanna støðuna.';
+            }
+        }
+        return '<div id="bv-payment-result" data-payment-result="'.esc_attr($state).'" role="status" aria-live="polite"><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return')).'">Dagfør gjaldsstøðuna</a></p></div>';
+    }
     public function render(): string {
         if (!Gateway::staging()) return '';
         ob_start(); ?>
@@ -111,6 +133,7 @@ final class Front {
         $s=$this->e->current();
         if ($s) { $d=$s['data']; ?>
             <h2><?php echo esc_html($d['product']['name'].' · '.$d['plate']); ?></h2>
+            <?php if (($_GET['payment']??'')==='return') echo $this->paymentResult($s); ?>
             <p>Støða: <strong><?php echo esc_html($this->status($s['state'])); ?></strong></p>
             <?php if ($d['end']) echo '<p>Seinasti dagur: '.esc_html(Rules::local($d['end']-1)->format('d-m-Y')).'</p>';
             if ($d['paid_through']) echo '<p>Goldið til: '.esc_html(Rules::local($d['paid_through']-1)->format('d-m-Y')).'</p>';

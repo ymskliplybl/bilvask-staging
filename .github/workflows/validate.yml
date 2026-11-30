@@ -22,4 +22,6 @@ jobs:
       - name: Package integrity
         run: python3 tools/package.py --check
       - name: Navigation JavaScript syntax
-        run: node --check wordpress/bilvask-subscriptions/assets/site-navigation.js
+        run: find wordpress/bilvask-subscriptions/assets -name '*.js' -exec node --check {} \;
+      - name: Payment return status
+        run: node tests/payment-status.mjs

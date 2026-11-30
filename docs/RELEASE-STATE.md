@@ -3,7 +3,7 @@
 ## Resume here — current checkpoint, 30 November 2026
 
 This section is the current summary; later sections retain historical evidence.
-Payment testing is waiting for the dedicated Bilvask accounts. No further provider
+Update: the alternative account now has a successful first test capture; see the 0.2.7 section below. Dedicated Bilvask-account acceptance remains pending. No further provider
 requests, emails, configuration changes or production work were performed to save
 this checkpoint.
 
@@ -191,3 +191,22 @@ keys or add a simulation backdoor to the deployed payment callback.
 - Desktop submenu verified with both links; mobile drawer at 390px shows both links in an accessible Samband group. Clicking mobile Sølutreytir closes the drawer and loads the correct page. Mobile footer link inspected. Checkout link href/target verified; viewport reset. No cache purge was needed to see current content.
 - 120 simulated assertions pass, changed PHP files lint clean, navigation JavaScript syntax and package boundary pass. Existing PR workflow extended with the applicable JS syntax check; no new workflow/dependency/framework or security settings.
 - Production, Quickpay configuration, payment lifecycle, test email flow, contact templates and Starvsportal2 remain untouched.
+
+## Read-only Quickpay card-option diagnosis — 30 November 2026
+
+- Re-inspected the signed-in Quickpay Manager account 244644 (Starvsportal) in Chrome. Integration default payment methods is creditcard and Allow test transactions is visibly ON. Clearhaus processing is visibly ON, but Enable subscription is visibly OFF; the UI states that recurring requires a separate Clearhaus agreement.
+- Reviewed Bilvask Gateway::checkout: it requests /subscriptions/{id}/link with amount/language/return/cancel/callback URLs and no payment_methods restriction. It supplies Bilvask's callback URL explicitly instead of changing the shared merchant's Starvsportal callback default.
+- The disabled recurring capability is the current observed account configuration blocker consistent with the previously reproduced no-available-payment-method error. Initial subscription record creation is successful and is separate from card authorization. No new hosted-link request/card submission/capture was performed in this inspection; existing records were not modified.
+- Official sources: https://quickpay.net/helpdesk/acquirers/clearhaus/ explains Clearhaus must activate recurring support on the agreement; https://quickpay.net/helpdesk/test-transactions/ and https://learn.quickpay.net/tech-talk/appendixes/test/ describe official test-card testing. Test cards cannot fix an absent card form. Use official Quickpay test cards only once a supported recurring method is available, and verify test_mode=true in provider data.
+- No account toggles, credentials, callbacks, Starvsportal application/configuration, production resources or Bilvask code were changed. Do not enable a shared-account capability under the instruction to keep Starvsportal2 unchanged. Ask the owner/provider to arrange recurring support or use the dedicated Bilvask test merchant before resuming the full card/capture flow.
+
+## First successful Quickpay test capture and return feedback — 0.2.7
+
+- Tron enabled the Clearhaus subscription switch himself and submitted Quickpay's official approved Visa test card through existing subscription #31 / DE12345 / Bronsa. User screenshots show Quickpay subscription 630482063 active and flagged as a test-card authorization. The earlier no-card-option blocker is resolved; the agent made no shared-account setting change.
+- Read-only fresh staging Admin inspection confirmed subscription #31 active, paid_through and next_due 1 December 2026 00:00 WET, and separate pending_customer_service handover. Order #37 / November is paid for 9.97 DKK including 1.99 DKK MVG, one attempt, captured provider payment 630488222 (attempt btdddd93ce41e5da39).
+- Receipt event receipt:37 and Admin event handover appear in the unified mail log at 30 November 21:43 (site display), both to info@mediatron.dk and transport_accepted. Inbox delivery is not independently verified. No duplicate charge/email was initiated during this inspection. User's browser success redirect alone was not used as payment evidence.
+- The initially static return/Admin screenshots preceded the observed paid state; the asynchronous update completed without manual marking paid or manual reconciliation. Customer's continued verified session explains why signup/email verification was not repeated. The agent's in-app browser has a different/expired customer session and does not inherit the user's Edge cookie.
+- Plugin 0.2.7 installed on staging via WP Admin replacement. Package SHA256 b63e9da8a4053a03b3eb9b52de82f7c922a712f4e5ce786004301de8655462da. Retain 0.2.6 ZIP for code rollback; no data migration or payment-engine/gateway change.
+- Payment return now renders pending, paid, failed, expired-quote or staff-review feedback from server records. Pending return polls authenticated same-origin GET/no-store at 3-second intervals for up to 20 checks, reloads on a final state, and offers manual status refresh. GET status reads do not create/retry charges or resend emails. Script absent-marker/expired session stops polling. Confirmed current coverage is required before showing paid success.
+- 125 simulated PHP assertions pass, PHP lint and JS syntax pass. Dependency-free JS checks cover delayed capture, GET-only reads, bounded outages, ended sessions and final results. Existing PR workflow includes the JS test. Staging anonymous return smoke check loads versioned payment-status.js and exposes no subscription status without a session. The new automatic delayed-to-paid feedback was simulated-tested, not replayed through another real checkout; no extra provider transaction was created just to retest it.
+- Remaining acceptance: user refresh of existing authenticated return page to see the new success message; later fresh checkout verifies delayed feedback end-to-end. Dedicated Bilvask merchant, renewals/retries/replacement/cancellation, persistent server scheduling and other prelaunch checks remain outstanding. Production, Starvsportal2 application/account settings and existing email flow were untouched by the agent.

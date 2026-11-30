@@ -256,6 +256,21 @@ $front=new \Bilvask\Subscriptions\Front($e); $html=$front->render();
 check(str_contains($html,'value="Preserved"') && str_contains($html,'value="TEST00"'),'Validation redisplay preserves non-sensitive signup answers');
 check(str_contains($html,'value="000123"'),'Validation redisplay preserves the code the customer already saved');
 
+$_POST=[]; $_GET=['payment'=>'return'];
+$returnSub=sub($e,'pending_auth');
+$_COOKIE['bvsub_session']=$e->token($returnSub['id'],'session');
+$beforeReturnRequests=count($requests); $beforeReturnMails=count($mails);
+check(str_contains($front->render(),'data-payment-result="pending"'),'Payment return waits for provider confirmation instead of claiming success from redirect');
+$returnSub['state']='active'; $returnSub['data']['paid_through']=time()+3600;
+$e->store->save($returnSub);
+check(str_contains($front->render(),'data-payment-result="paid"'),'Same browser session sees verified paid state after asynchronous capture');
+$returnSub['data']['paid_through']=time()-1; $e->store->save($returnSub);
+check(!str_contains($front->render(),'data-payment-result="paid"'),'Expired coverage cannot display a current payment success');
+$returnSub['state']='pending_auth'; $returnSub['data']['review']='late capture'; $e->store->save($returnSub);
+check(str_contains($front->render(),'data-payment-result="review"'),'Staff-review payment does not display as paid');
+check(count($requests)===$beforeReturnRequests && count($mails)===$beforeReturnMails,'Refreshing return status cannot initiate charges or resend emails');
+$_COOKIE=[]; $_GET=[];
+
 $admin=new \Bilvask\Subscriptions\Admin($e);
 $handle=new ReflectionMethod($admin,'handle');
 $GLOBALS['test_caps']=['bilvask_subscriptions'=>true,'manage_options'=>false];
