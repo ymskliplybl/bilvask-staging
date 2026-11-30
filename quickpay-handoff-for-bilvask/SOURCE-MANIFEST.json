@@ -1,0 +1,81 @@
+{
+  "basis": "Latest verified local source archive available in this project, inspected 20 November 2026. No live version check in this documentation task.",
+  "sanitization": "Source origins and fixed contact address replaced by reserved example domains. Synthetic test keys and IDs are fixtures only. Business-specific names, paths and state rules remain to show required adaptation.",
+  "files": [
+    {
+      "originalPath": "public/lib/form-schema.js",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "2b7716a1cf5ec68bc69cc9371b2803868d5485b85bc7be7a69a90c4b4050bfa4"
+    },
+    {
+      "originalPath": "public/lib/inputs.js",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "b1dc2811e90e5ecb0ad35a5f77a0720c6cf9053b41235067a101958375fb20d3"
+    },
+    {
+      "originalPath": "public/lib/job-url.js",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "1f5041af0bc12ede3c4d947c6748da228b7160eb9855f714b63ae9cf906019fc"
+    },
+    {
+      "originalPath": "src/category-catalogue.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "be4a67ce923a2d6e06becedccf4f080322ab92f9bccdde7488e647624301a83f"
+    },
+    {
+      "originalPath": "src/cloudflare-store.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "e0d9a755ef90003f375ecc6a4b83646f049d3a874b14e95d16d0f168a1a3af7a"
+    },
+    {
+      "originalPath": "src/customer-email.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "e7d1d99fe32ff665db3b6a11e38e7c3512c2b5b2997702ff1f63381d94f8d5b7"
+    },
+    {
+      "originalPath": "src/domain.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "5d391d8e891dafc338e6c7a34bf279bb4db2a16b024ef84abf38490013aceb38"
+    },
+    {
+      "originalPath": "src/job-alerts.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "31c6d8ab14b30069e33242f1e77f6947b1ca4cde7c81545e199f56aee0712465"
+    },
+    {
+      "originalPath": "src/notifications.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "216364f3e5e2d3c8e88d0d0f4983c359fea9cb8331cd7ba0a67a3f5a1e284f35"
+    },
+    {
+      "originalPath": "src/payment-engine.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "0f61994e9133c1d2818466b4415147fee1f1c8b06cae004c474873bbbc2a39d1"
+    },
+    {
+      "originalPath": "src/payment-providers.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "8a0ebbd8696000c093d3f83a916c6788c448490c0bc9826e23312dbde45c0084"
+    },
+    {
+      "originalPath": "src/quickpay-settings.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "179342b29385969dc33e7085c65ee653ef1cac4e6e79da01bd2e2894898a3a84"
+    },
+    {
+      "originalPath": "src/store.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "7909186066ce0734b4e2665347570200b9bc13478c0be46e3b98d09b8e43ea50"
+    },
+    {
+      "originalPath": "src/stripe.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "4f8bf973282a9647ed79c3fd4dc91a9395f35ca3605c3b3f67985ccdf7bf4341"
+    },
+    {
+      "originalPath": "tests/payment-engine.test.mjs",
+      "kind": "complete module or test; sanitized example origins and contact literals",
+      "sha256": "feac4c3e6f2ff9e7fed33a66d1b0210cd2c3b53dd9664d477c0c84de66261b83"
+    }
+  ]
+}

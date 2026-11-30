@@ -1,0 +1,322 @@
+Below is the complete approval proposal, combining the saved project prompt, customer flow and email flow. Development has not started and remains on hold until you explicitly authorize it. Production publishing requires separate approval.
+Bilvask.fo — Monthly Subscription Plugin
+Final approval proposal · 30 November 2026
+1. Project objective
+Develop a dedicated WordPress plugin for Bilvask.fo’s monthly machine-wash subscriptions, integrated with Quickpay and Clearhaus.
+The plugin must provide:
+•	Subscription signup and secure email verification.
+•	Initial prorated payment and automatic monthly renewals.
+•	Subscription management through secure email links.
+•	A practical WordPress Admin panel.
+•	Payment recovery, cancellation and suspension handling.
+•	Customer and Admin notification emails.
+•	Tracking of manual chip-key handover, disabling and re-enabling.
+Keep the implementation small and focused. Reuse the existing WordPress, Gutenberg and Extendable child-theme setup, visual design, mobile navigation and tested email transport.
+2. Scope boundaries
+The first release covers monthly subscriptions only.
+Included	Outside this release
+Bronsa, Silvur and Gull monthly subscriptions	Online single-wash purchases
+Editable products and monthly prices	Bilrøkt booking or payment
+Manual dated percentage discounts	Flight-service booking or payment
+Automatic recurring payments	Appointment calendars and capacity
+Subscription Admin panel	Fleet contracts or pricing changes
+Customer email verification and private management links	WordPress customer accounts
+Manual chip-key action tracking	Automatic machine, chip, keypad or ANPR integration
+Bilrøkt and flight-service enquiries continue through the existing contact form and telephone. Single machine washes remain purchased on site.
+Preserve the fleet page at /floti/, existing contact-form delivery and established website design.
+3. Environment and authorization
+•	Production: bilvask.fo, hosted by Simply.com.
+•	Staging: staging1795180219.bilvask.fo.
+•	Target repository: bilvask-staging.
+•	Proposed plugin location: wordpress/bilvask-subscriptions/.
+The supplied staging environment was scheduled for deletion on 11 December 2026 at 14:11:11. Confirm availability when implementation is authorized.
+The target repository’s read-only check returned no HEAD/main references. Establish its baseline deliberately after approval. Preserve the existing local checkout, which points to a different repository; do not silently replace its remote.
+Use test-mode payment credentials and intended test email recipients during development.
+Do not begin development, configure services, send test emails, collect payments or publish changes as part of this approval review. Production publishing remains on hold.
+4. Products, prices and MVG
+Programme	Monthly total, including 25% MVG
+Bronsa	299 kr.
+Silvur	399 kr.
+Gull	449 kr.
+Gull is 449 kr., superseding the earlier prototype price.
+Keep the existing three-column comparison, with Gull highlighted. Monthly catalogue records must supply the website, checkout, payment calculations and receipts consistently.
+Authorized staff can edit programme names, descriptions, monthly prices and availability in WordPress. Preserve Gutenberg editability.
+Record the accepted product, regular price, effective price, discount, covered period, currency and terms version on every order. Later product edits must not rewrite historical orders.
+Prices include MVG; never add 25% on top. Receipts must show consistent total, net and MVG amounts.
+There are no existing subscriptions to migrate.
+5. Discounts and price changes
+Manual discounts
+Admin can configure:
+•	Selected programme.
+•	Percentage discount.
+•	Start and end dates.
+•	Enabled/disabled status.
+•	Audience: new subscriptions only, existing subscriptions only, or both.
+For implementation, “new” means the initial subscription order; “existing” means subsequent renewal orders. A new-signup discount must not silently carry into later renewals.
+Use the original covered-period start or renewal due date to determine eligibility, rather than when a delayed job or retry runs.
+Recommended default: allow one campaign per programme at a time and reject overlapping campaigns.
+Apply the eligible discount to the relevant amount, including initial proration, and round once to the nearest øre. Display the campaign end and accepted regular price clearly.
+No free periods: reject discounts that produce a zero payable amount after proration and rounding. Explain the problem to Admin; do not silently reduce the discount or round the customer’s charge up.
+No stacking, coupons, loyalty scheme or discount engine beyond these controls.
+Price-increase safeguard
+Existing subscribers must receive email notice at least one month before a price increase.
+They must also have an opportunity to cancel before the increase applies under the current-month-plus-next-month cancellation rule.
+Example:
+Event	Result
+Notice sent 10 December	Customer can cancel by 31 December for termination on 31 January
+January renewal	Old price
+Earliest increased renewal	1 February
+The notice must state the old price, new price, effective date, cancellation deadline and management/support route.
+Keep the old price through the applicable termination opportunity. An unsent or failed notification attempt must hold the increase for that customer and flag Admin.
+A previously disclosed discount ending at the already accepted regular price is distinct from increasing that regular price.
+6. Billing and proration
+Subscriptions use calendar months, not purchase-anniversary billing.
+The first payment covers the remaining days of the initial month. Recommended calculation:
+•	Include the activation date and the month’s final day.
+•	Calculate using the actual number of days in that month.
+•	Apply any eligible discount.
+•	Round once to the nearest øre.
+•	Store monetary values as integer øre.
+Example: Gull starting 10 December:
+449 × 22 ÷ 31 = 318.65 kr.
+January then costs 449 kr., unless an applicable discount changes it.
+Use Atlantic/Faroe calendar boundaries and store timestamps consistently.
+Monthly renewal is due at 00:00 on the first day of the month. Processing is targeted for approximately 00:05, through the five-minute scheduler. Store the due time separately from actual job execution.
+All retry and suspension deadlines use the original due time.
+Signup quotes and midnight
+Persist the quoted programme, discount, amount, covered dates, acceptance and expiry.
+Recommended quote expiry: the earlier of:
+•	30 minutes after creation.
+•	The next Atlantic/Faroe midnight.
+Before submitting a charge, recalculate an expired quote and obtain explicit customer acceptance again. Email verification does not extend a price quote.
+Once submitted, preserve the agreed charge and coverage. Do not submit another charge because midnight passed.
+If capture arrives later within the same agreed month, honor the accepted amount and coverage end. If it crosses into a different covered month, reconcile and flag Admin review. Do not silently move coverage, grant access for an expired period or create an additional charge.
+7. Complete customer flow
+1.	Choose a programme.
+The customer selects Bronsa, Silvur or Gull from the existing comparison.
+2.	Enter required details.
+First name, surname, phone number, email and vehicle numberplate.
+3.	Confirm vehicle eligibility.
+Cars and smaller vans must fit the equipment. Uncertain or larger vehicles are referred to Customer Service before purchase.
+4.	Choose an identification code.
+The customer enters a six-digit code or accepts a securely generated one. Leading zeros are preserved.
+5.	Verify email ownership.
+An expiring email link returns the customer to the same signup. Preserve form progress without creating a WordPress account.
+6.	Review the agreement.
+Display programme, first prorated total, covered dates, next monthly amount/date, discount details, cancellation rule and subscription terms. Reconfirm an expired quote.
+7.	Authorize recurring payments and pay.
+Use Quickpay hosted checkout. Prefer supported autocapture; otherwise request capture immediately after authorization.
+8.	Activate after verified capture.
+Payment must be confirmed server-side. A browser return or card authorization alone cannot activate the subscription.
+9.	Show separate statuses.
+Payment: Paid. Subscription: Active. First-order fulfillment: Pending Customer Service.
+10.	Send confirmations.
+The customer receives one combined activation email and receipt. Admin receives notice of the flagged handover order.
+11.	Collect the chip-key.
+Customer Service hands over the key and records completion. Paid entitlement and physical key readiness remain separate.
+12.	Continue automatically.
+Monthly payments renew automatically while eligible. Customers use secure email links for permitted management actions.
+The collection wording supplied by Tron is:
+Tú kanst heinta tín talgilduga lykil í móttøkuni í Vaskihøllini. Minst til at goyma teldupostin við innritan, og tínari 6-tals kotu
+Do not invent a collection-time guarantee, deposit or additional fee.
+8. Identification and passwordless management
+The six-digit code is car-wash identification only. It cannot authorize payments, cancellation or card changes.
+•	Store a salted one-way hash.
+•	Never expose plaintext codes in staff lists, logs or ordinary emails.
+•	Show generated codes privately so customers can retain them.
+•	Identify the subscription by registration/reference before checking its code.
+•	Rate-limit failed checks.
+•	Provide a minimal verified reset/reissue procedure.
+Customers do not create usernames, passwords or WordPress profiles.
+Secure email links provide limited access to:
+•	Subscription status and relevant dates.
+•	Cancellation.
+•	Support.
+•	Provider-hosted card replacement or reauthorization.
+Use random, purpose-bound tokens stored hashed, with a proposed maximum link lifetime of 24 hours and bounded browser sessions. New devices can request fresh links.
+Email scanners opening a link must not cancel, charge or change anything. Consequential actions require explicit confirmation.
+Browser storage preserves progress only. It cannot establish identity or paid status. Keep tokens, PINs and card data out of localStorage and ordinary logs. Exclude private pages and responses from public caches.
+9. Payments and duplicate-charge protection
+Quickpay handles hosted payment authorization and payment requests; Clearhaus is the acquirer. The plugin initiates each required initial and monthly charge.
+Verify merchant recurring capability and capture suitability before live use.
+For every charge:
+•	Persist the order, agreed amount, currency, period and attempt first.
+•	Assign a unique Quickpay order_id before sending the request.
+•	Validate callbacks, signatures, merchant, mode, references, amount and currency.
+•	Use locks and repeat-safe processing across cron, callbacks, customer actions and Admin recovery.
+•	Store no raw card numbers or CVC.
+A timed-out response means uncertain, not failed.
+Reconcile the saved reference even when WordPress never received Quickpay’s payment ID. Verify the supported reconciliation route during implementation. Do not assume a unique order_id makes request replay safe.
+If the outcome cannot be established, block replacement charges for that obligation and flag Admin.
+Card replacement must preserve the commercial subscription and billing history. Updating authorization alone does not prove payment.
+10. Failed payments, suspension and recovery
+Situation	Required behavior
+First payment fails	Subscription remains inactive; customer can retry or use another card
+Temporary renewal failure	Continue entitlement for 72 hours from the original due time
+Eligible retries	At original due time +24 and +48 hours
+Expired card/invalid authorization	Request replacement; do not automatically retry that credential
+Grace expires without captured payment	Suspend entitlement
+Current-period renewal is subsequently captured	Restore entitlement without moving calendar billing dates
+Payment outcome remains uncertain	Reconcile before allowing another attempt
+Provider/acquirer restrictions govern which retries are permitted. Do not retry all declines blindly.
+Notify the customer after the first established renewal failure, stating the amount, grace deadline and safe recovery route.
+Retries, delayed cron runs and card updates do not extend grace.
+Existing debt and paused billing
+Retain existing debt, but pause new monthly billing and new debt accrual while suspended.
+•	Do not create renewal orders for new periods starting while suspended.
+•	Do not back-bill paused months when service resumes.
+•	Do not reset grace at month rollover.
+•	Paying an old period settles that period; it does not purchase current-month access.
+•	Cross-month recovery goes to Admin review.
+•	Current coverage and any positive payment must be reviewed and agreed before resumption; do not invent an automatic restart charge.
+•	Keep calendar-month renewal anchors.
+Physical access
+Customer Service manually disables and re-enables chip-keys.
+Track these as visible pending/completed actions, including staff member and completion time. Financial recovery must not automatically mark a physical key re-enabled.
+The 72-hour deadline changes WordPress entitlement. Physical enforcement occurs when staff perform the manual action. No automatic equipment integration or after-hours staffing promise is included.
+11. Cancellation
+Cancellation takes effect at the end of the following calendar month.
+Request received	Effective end
+10 December	31 January
+31 December	31 January
+1 January	28/29 February
+Display the effective date before confirmation and email an acknowledgement afterward.
+A scheduled cancellation normally permits the final in-term monthly bill. However, the suspension billing pause takes precedence for new periods starting while suspended. Previously accrued debt remains due.
+At effective termination:
+•	Stop new automatic charges and retry requests.
+•	Continue reconciling requests already in flight.
+•	Retain outstanding records for staff resolution.
+•	Send late captures to Admin review.
+•	Never automatically reactivate an ended subscription.
+Customer Service handles the physical key separately.
+12. WordPress plugin and Admin panel
+Use a dedicated plugin for operational rules and records. Keep presentation integrated with the existing child theme and Gutenberg content.
+Minimum records include products, campaigns, subscriptions, customer/vehicle identification, PIN hashes, verified email, access tokens, accepted terms, billing orders, payment attempts, fulfillment actions, cancellation and event/notification history.
+Both Administrators and Editors can administer the operational panel through explicit capabilities.
+Do not give Editors new infrastructure, secret-management or WordPress role-administration powers.
+Subscriptions
+Search by registration, name, email or reference. Show:
+•	Programme and subscription status.
+•	Paid-through period and outstanding debt.
+•	Next renewal, billing pause and cancellation end.
+•	PIN-check/entitlement action.
+•	Pending Customer Service handover.
+•	Pending/completed key disabling or re-enabling.
+•	Relevant support and correction history.
+Orders and payments
+Show:
+•	Related subscription and covered period.
+•	Accepted amounts, discounts and tax.
+•	Payment attempts and Quickpay references.
+•	Paid, failed, pending or uncertain status.
+•	Notification outcomes.
+•	Safe reconciliation and exception actions.
+Admin approval cannot turn an unpaid order into a provider-confirmed payment.
+Products and settings
+Provide:
+•	Editable programmes and monthly prices.
+•	Manual dated discounts and audience selection.
+•	Controlled billing/failure settings.
+•	Integration status.
+•	Scheduler health and overdue work.
+•	Protected payment configuration.
+Audit material staff changes. Do not add a CRM, staff calendar or analytics platform.
+13. Scheduled processing
+Use a server-triggered WordPress task every five minutes, independent of website visitors.
+Prefer Simply SSH/Linux crontab if supported by the actual hosting plan. Otherwise use a supported authenticated hosting cron route. Do not expose an unauthenticated charge endpoint or depend only on visitor-triggered WP-Cron.
+Processing must:
+•	Safely claim due work.
+•	Request and reconcile payments.
+•	Apply suspension and cancellation deadlines.
+•	Respect billing pauses.
+•	Prevent overlapping jobs and duplicate charges.
+•	Show last successful execution and overdue work.
+After an outage, do not burst missed retries. Allow at most one eligible recovery attempt per order in a recovery run while grace remains, respecting previous attempt timing and provider restrictions.
+After grace expires, suspend and reconcile; do not replay missed automatic retry slots.
+14. Complete email flow
+Use the existing tested WordPress mail transport. Add transactional subscription messages without changing contact-form delivery or deploying the deferred background email queue.
+All customer-facing messages are in Faroese.
+Trigger	Recipient	Required content/action
+Initial email verification	Entered customer email	Expiring link to verify and continue signup; no activation claim
+First verified capture	Verified customer	Combined activation confirmation and first receipt, collection instructions and secure management route
+First paid order flagged for handover	Admin	Customer/order details and WP Admin link; Pending Customer Service
+Successful monthly capture	Customer	Receipt, covered period, amount/discount/MVG and next renewal
+Established first-payment failure	Customer	Subscription inactive; safe checkout/card retry route
+First renewal failure	Customer	Amount, affected period, exact grace deadline and permitted retry/recovery information
+Successful card replacement	Customer	Authorization updated; no claim that outstanding payment is paid
+Confirmed cancellation	Customer	Request date, effective end and any applicable final charge
+Actual suspension	Customer; staff action visible in Admin	Access suspended, existing debt retained, new monthly billing paused and recovery route
+Effective subscription end	Customer; staff action visible in Admin	End date and relevant support/key instructions
+Current-period payment recovery	Customer	Payment receipt and restored entitlement; physical key status stated accurately
+Planned price increase	Affected customer	Old/new totals, effective date, cancellation deadline and protected exit opportunity
+Request for access/new device	Customer’s recorded email	Fresh expiring management link without account creation
+First confirmation email
+Proposed subject: Títt hald hjá Bilvask.fo er virkið
+Include:
+•	Customer name, programme and numberplate.
+•	Subscription and order references.
+•	Amount paid, included 25% MVG and covered dates.
+•	Next monthly amount/date and any discount expiry.
+•	Approved collection wording.
+•	Secure management link.
+•	Cancellation rule and support contact.
+•	Privacy information.
+•	A durable copy of the accepted terms, with the version recorded.
+Do not email the plaintext six-digit code, card details or staff-only access.
+Send one combined welcome/receipt—not two overlapping messages. No extra mandatory “ready for collection” email is required.
+Admin notification
+Notify the configured Admin address when the first paid order requires chip-key handover. Recommended default: the WordPress Administration Email Address.
+Include only necessary customer, vehicle and order information, with a staff-authenticated record link.
+Routine renewals must not recreate handover tasks or welcome emails.
+Delivery safeguards
+Record intended recipient, event, linked order, send attempt and transport result.
+•	Transport acceptance does not prove inbox delivery.
+•	Callback replays must not routinely duplicate messages.
+•	Staff resends retry email only, never payment.
+•	Email failure cannot undo a successful payment or trigger recapture.
+•	Uncertain delivery must be visible rather than blindly resent.
+•	Customer and staff messages remain separate.
+•	No marketing automation or newsletter enrollment.
+15. Terms and launch readiness
+The [Faroese subscription terms draft](/C:/Users/skaal/OneDrive/Documents/ChatGPT/Bilvask.fo/BILVASK-SUBSCRIPTION-TERMS-DRAFT.md) reflects the agreed commercial flow.
+Before publication, complete:
+•	Legal business name, V-number, address and support email.
+•	Approved privacy information and retention rules.
+•	Applicable withdrawal information and any required immediate-service consent.
+•	Final programme descriptions and operational instructions.
+•	Admin notification and From/reply-to addresses.
+Do not invent statutory deadlines, waive consumer rights through immediate activation, or add unapproved key fees, deposits or guarantees.
+Verify Quickpay/Clearhaus recurring capability, capture suitability, test credentials, callback configuration, HTTPS, scheduler and repository access during authorized implementation.
+16. Validation and handoff
+Use meaningful tests covering:
+•	All three prices and MVG calculations.
+•	Initial proration, short/leap months and midnight quote expiry.
+•	Discounts by date and audience, no stacking and zero-payable rejection.
+•	Initial capture-only activation.
+•	Duplicate, concurrent, abandoned, uncertain and late payment outcomes.
+•	Timeout recovery without a locally received payment ID.
+•	Card replacement concurrent with scheduled payment.
+•	+24/+48-hour retries and +72-hour suspension.
+•	Scheduler outages without retry bursts.
+•	Retained debt, paused billing and no back-billing.
+•	Cross-month recovery and old-period payments.
+•	Cancellation, final in-term bills and effective-end charge prevention.
+•	Price-increase notice and cancellation protection.
+•	Independent payment, entitlement and physical-key states.
+•	Exactly one first-order handover task; none on routine renewal.
+•	Admin/Editor permissions.
+•	PIN privacy, email verification and expired/replayed links.
+•	Email-scanner-safe actions and private-page caching.
+•	Notification failure/resend without charging again.
+•	Preservation of mobile navigation and tested contact emails.
+Use provider test mode; do not represent simulated tests as proof of live settlement.
+Reuse existing CI with one minimal applicable PR-validation workflow, restricted permissions and pinned actions. Verify actual PR results before merge. Changes to repository protections require separate approval.
+Include the complete prompt, email flow, terms draft and Quickpay reference/source in the implementation handoff.
+When authorized production release eventually occurs, use backups and controlled code/data migrations. Once subscriptions are live, never overwrite production customer/payment records with a staging database.
+________________________________________
+The saved source documents are:
+•	[Complete project prompt](/C:/Users/skaal/OneDrive/Documents/ChatGPT/Bilvask.fo/BILVASK-BOOKING-PROMPT.md)
+•	[Detailed email flow](/C:/Users/skaal/OneDrive/Documents/ChatGPT/Bilvask.fo/BILVASK-SUBSCRIPTION-EMAIL-FLOW.md)
+•	[Faroese terms draft](/C:/Users/skaal/OneDrive/Documents/ChatGPT/Bilvask.fo/BILVASK-SUBSCRIPTION-TERMS-DRAFT.md)
+Awaiting your final approval. Development remains on hold.
+
