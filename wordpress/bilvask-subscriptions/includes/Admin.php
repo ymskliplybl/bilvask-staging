@@ -13,7 +13,7 @@ final class Admin {
             if (($_GET['page']??'')!=='bilvask-subscriptions' || ($_SERVER['REQUEST_METHOD']??'')!=='POST') return;
             if (!current_user_can('bilvask_subscriptions')) wp_die('Forbidden');
             check_admin_referer('bilvask_sub_admin');
-            try { $this->handle(); $this->notice='Saved. This is staging/test only.'; }
+            try { $this->handle(); if ($this->notice==='') $this->notice='Saved. This is staging/test only.'; }
             catch (\Throwable $e) { $this->notice=$e->getMessage(); }
         });
     }
@@ -32,19 +32,31 @@ final class Admin {
     }
     private function handle(): void {
         $action=sanitize_key($_POST['bv_admin']??'');
+        if ($action==='connection') {
+            if (!current_user_can('manage_options')) throw new \DomainException('Administrator required for gateway diagnostics.');
+            foreach (['api_key','private_key','merchant_id'] as $key) if (!Gateway::secret($key)) throw new \DomainException('Missing saved '.str_replace('_',' ',$key).'. Enter it in protected settings.');
+            // Read-only API access. No card authorization, payment or capture is created.
+            $result=$this->e->gateway->request('/subscriptions?page_size=1');
+            if (!array_is_list($result)) throw new \RuntimeException('Unexpected provider list response.');
+            foreach ($result as $resource) if ((string)($resource['merchant_id']??'')!==Gateway::secret('merchant_id')) throw new \RuntimeException('API user and saved Merchant ID do not match.');
+            $this->notice='Quickpay read-only connection successful. Saved keys are readable. Test-card authorization and signed callbacks still require a checkout test.';
+            $this->e->store->audit('gateway_connection_checked',0); return;
+        }
         if ($action==='settings') {
             if (!current_user_can('manage_options')) throw new \DomainException('Administrator required for gateway configuration.');
+            $pending=[];
             foreach (['api_key','private_key','merchant_id'] as $key) {
                 $value=trim(wp_unslash($_POST[$key]??''));
-                if ($value!=='') Gateway::storeSecret($key,$value);
+                if ($value!=='') $pending[$key]=$value;
             }
             $test=sanitize_email(wp_unslash($_POST['test_email']??''));
             $admin=sanitize_email(wp_unslash($_POST['admin_email']??''));
             if (!is_email($test) || !is_email($admin)) throw new \DomainException('Valid intended test and Admin recipients required.');
             if (strtolower($test)!==strtolower($admin)) throw new \DomainException('During staging both customer and Admin messages must use the same intended test mailbox.');
-            update_option('bilvask_sub_test_email',$test,false); update_option('bilvask_sub_admin',$admin,false);
             $enabled=!empty($_POST['enable']);
-            if ($enabled && (!Gateway::secret('api_key') || !Gateway::secret('private_key') || !Gateway::secret('merchant_id') || empty($_POST['test_confirm']))) throw new \DomainException('Confirm test-only merchant/card setup and all gateway fields before enabling checkout.');
+            if ($enabled && (empty($pending['api_key']) && !Gateway::secret('api_key') || empty($pending['private_key']) && !Gateway::secret('private_key') || empty($pending['merchant_id']) && !Gateway::secret('merchant_id') || empty($_POST['test_confirm']))) throw new \DomainException('Confirm test-only merchant/card setup and all gateway fields before enabling checkout.');
+            foreach ($pending as $key=>$value) Gateway::storeSecret($key,$value);
+            update_option('bilvask_sub_test_email',$test,false); update_option('bilvask_sub_admin',$admin,false);
             update_option('bilvask_sub_checkout_enabled',$enabled,false);
             $this->e->store->audit('settings_updated',0,['checkout_enabled'=>$enabled]); return;
         }
@@ -168,6 +180,10 @@ final class Admin {
         $this->form('run','Run staging task once');
         if (current_user_can('manage_options')) {
             echo '<h2>Protected test configuration</h2><p>Enter dedicated test credentials here; do not send them in chat. Saved values are encrypted and never displayed. Leave key fields blank to retain existing settings.</p>';
+            echo '<ul>';
+            foreach (['api_key'=>'API key','private_key'=>'Account private key','merchant_id'=>'Merchant ID'] as $key=>$label) echo '<li>'.esc_html($label).': <strong>'.(Gateway::secret($key)?'Saved and readable':'Not configured').'</strong></li>';
+            echo '</ul>';
+            $this->form('connection','Check saved Quickpay connection (read only)');
             $fields='API key '.$this->input('api_key','','password').' Account private key '.$this->input('private_key','','password').' Merchant ID '.$this->input('merchant_id','','password').'<p>Intended test mailbox '.$this->input('test_email',get_option('bilvask_sub_test_email',''),'email').' Admin notification mailbox '.$this->input('admin_email',get_option('bilvask_sub_admin',get_option('admin_email')),'email').'</p><label><input type="checkbox" name="test_confirm"> I confirm dedicated test credentials and Quickpay test cards only</label><p><label><input type="checkbox" name="enable" '.checked(get_option('bilvask_sub_checkout_enabled'),true,false).'> Enable staging test checkout</label></p>';
             $this->form('settings','Save protected test settings',$fields);
         }
