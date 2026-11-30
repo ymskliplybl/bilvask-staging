@@ -5,6 +5,7 @@ final class Front {
     private Engine $e;
     private string $notice='';
     private bool $signupSent=false;
+    private bool $linkRequested=false;
     public function __construct(Engine $engine) {
         $this->e=$engine;
         add_action('template_redirect',[$this,'route'],-100);
@@ -42,6 +43,10 @@ final class Front {
         $action=sanitize_key($_POST['bv_action']??'');
         if ($action==='signup') {
             $this->e->signup(wp_unslash($_POST)); $this->signupSent=true; $this->notice=''; return;
+        }
+        if ($action==='renew_link') {
+            $this->e->renewLink((string)($_POST['link_token']??''),sanitize_key($_POST['link_purpose']??''));
+            $this->linkRequested=true; $this->notice=''; return;
         }
         if (in_array($action,['verify','access'],true)) {
             $id=$this->e->consume((string)($_POST['link_token']??''),$action);
@@ -132,9 +137,18 @@ final class Front {
             echo '<div class="bv-result" role="status"><h2>Kanna tín teldupost</h2><p>Vit hava sent tær eina váttanarslóð. Opna teldupostin og trýst á slóðina fyri at halda fram til gjald.</p><p><strong>Tekningin er ikki liðug enn. Einki gjald er tikið, og haldið er ikki virkið.</strong></p><p>Kanna eisini óynsktan teldupost. Hevur tú tørv á hjálp, ring +298 716060.</p></div></section>';
             return ob_get_clean();
         }
+        if ($this->linkRequested) {
+            echo '<div class="bv-result" role="status"><h2>Kanna tín teldupost</h2><p>Um slóðin hoyrir til eitt skrásett hald, senda vit eina nýggja slóð til teldupostin, sum varð nýttur við tekningina. Kanna eisini óynsktan teldupost.</p><p>Opna nýggju slóðina í tí kaga, har tú vilt halda fram. Hon kann nýtast eina ferð. Einki gjald er tikið við hesi umbøn.</p></div></section>';
+            return ob_get_clean();
+        }
         foreach (['verify','access'] as $purpose) if (isset($_GET[$purpose])) {
             $raw=(string)$_GET[$purpose];
-            if (!preg_match('/^[a-f0-9]{64}$/D',$raw)) { echo '<p>Ógild slóð.</p>'; continue; }
+            if (!$this->e->linkUsable($raw,$purpose)) {
+                echo '<div class="bv-result"><h2>Slóðin er útgingin ella longu nýtt</h2><p>Bið um eina nýggja teldupostleinkju fyri at halda fram. Vit senda hana til teldupostin, sum hoyrir til tekningina.</p>';
+                echo $this->form('renew_link','Bið um nýggja teldupost leinkju','<input type="hidden" name="link_token" value="'.esc_attr($raw).'"><input type="hidden" name="link_purpose" value="'.esc_attr($purpose).'">');
+                echo '</div><p>Hevur tú ikki longur atgongd til teldupostin, ring +298 716060.</p></section>';
+                return ob_get_clean();
+            }
             echo '<h2>Vátta fyri at halda fram</h2>'.$this->form($purpose,'Halt fram','<input type="hidden" name="link_token" value="'.esc_attr($raw).'">');
             echo '</section>'; return ob_get_clean();
         }

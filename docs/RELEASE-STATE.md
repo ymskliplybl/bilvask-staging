@@ -249,3 +249,12 @@ Verified/pending initial checkout now explicitly states email verification succe
 140 simulated PHP assertions and existing JS payment-return checks pass, including initial/active controls, expired quote and hidden-action guards. Staging anonymous customer route loads; Admin #53 still verified/not_due with no payment. Actual QPTEST28 authenticated UI screenshot remains unverified because customer session is in external browser; Chrome automation inventory mismatch remains unresolved. No test charge submitted. Production and Starvsportal2 unchanged.
 
 Tron approved the received 0.2.9 HTML verification email design: preserve its typography, spacing, green header, clear button and contact/footer structure as the subscription email standard.
+
+
+## 0.2.12 — expired/used email-link recovery (2026-12-01)
+
+Staging WP Admin replacement visibly succeeded, 0.2.11 → 0.2.12. ZIP SHA256 aa2b4f67186dc5acf0c3ecd0a3a64c7e46740ce8178a9c0af71b36b76b6849ca. Prior ZIP retained for code rollback; no DB migration.
+
+Expired, used, malformed and unknown link pages show recovery instead of the invalid Halt fram action. POST/CSRF-protected recovery resolves only an existing matching verify/access token to its stored recipient, rate limited per IP (8/hour) and subscription (3/hour). No customer email/identity exposed; generic request acknowledgement. Unknown or wrong-purpose tokens cannot send mail. No GET sends, sessions, activation or provider requests. Unverified subscribers receive verification links; already verified subscribers receive one-use access links. Approved HTML layout and private log redaction retained.
+
+149 simulated assertions plus payment-return JS checks passed. Browser visited QPTEST28's previously used verification link: observed recovery button, clicked once, observed check-email acknowledgement. Admin log showed QPTEST28 access event access:a2d9ca94441f0069, transport_accepted, 30 Nov 23:06 Atlantic/Faroe (1 Dec 00:06 Europe/Copenhagen). Another distinct access event access:c53e57c27e6f37ea was also present that minute; only one recovery click was issued by the agent. Body preview confirmed Gull / QPTEST28 and secure link hidden. Inbox delivery not independently verified. Checkout payment remains pending; no charge submitted. Production, Starvsportal2 and contact email flow unchanged.

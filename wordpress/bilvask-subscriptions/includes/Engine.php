@@ -35,6 +35,29 @@ final class Engine {
             $r['state']='used'; $this->store->save($r); return $r['owner'];
         });
     }
+    public function linkUsable(string $raw,string $purpose): bool {
+        if (!in_array($purpose,['verify','access'],true) || !preg_match('/^[a-f0-9]{64}$/D',$raw)) return false;
+        $r=$this->store->find('token',hash('sha256',$raw));
+        return $r && $r['state']==='unused' && $r['data']['purpose']===$purpose && $r['data']['expires']>time();
+    }
+    /** Old links identify only where to email a new link; they never grant a session. */
+    public function renewLink(string $raw,string $purpose): void {
+        if (!Gateway::staging()) throw new \DomainException('Staging only.');
+        $this->rate('link_recovery_ip:'.($_SERVER['REMOTE_ADDR']??''),8);
+        if (!in_array($purpose,['verify','access'],true) || !preg_match('/^[a-f0-9]{64}$/D',$raw)) return;
+        $r=$this->store->find('token',hash('sha256',$raw));
+        if (!$r || $r['data']['purpose']!==$purpose) return;
+        $this->store->locked('sub:'.$r['owner'],function() use($r) {
+            $s=$this->store->get($r['owner']);
+            if (!$s || $s['kind']!=='subscription' || strtolower($s['data']['email'])!==strtolower(get_option('bilvask_sub_test_email',''))) return;
+            $this->rate('link_recovery_sub:'.$s['id'],3);
+            $next=$s['state']==='unverified'?'verify':'access';
+            $link=home_url('/?bilvask-hald=1&'.$next.'='.$this->token($s['id'],$next));
+            $subject=$next==='verify'?'Vátta tín teldupost':'Umsit títt vaskihald';
+            $this->email($s['id'],$next.':'.bin2hex(random_bytes(8)),$subject,"Vaskipakki: ".$s['data']['product']['name']."\nNummarpláta: ".$s['data']['plate']."\n\nOpna nýggju slóðina í tí kaga, har tú vilt halda fram:\n$link\n\nSlóðin kann nýtast eina ferð og er galdandi í í mesta lagi 24 tímar. At biðja um eina slóð broytir ikki haldið og tekur einki gjald.");
+            $this->store->audit('customer_link_renewed',$s['id'],['purpose'=>$next]);
+        });
+    }
     public function session(int $owner): void {
         $token=$this->token($owner,'session',3600);
         setcookie('bvsub_session',$token,['expires'=>time()+3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
