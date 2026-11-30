@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Bilvask Monthly Subscriptions (Staging Test)
  * Description: Monthly wash subscriptions, passwordless access and Quickpay test payments. Staging only.
- * Version: 0.2.5
+ * Version: 0.2.6
  * Requires at least: 6.6
  * Requires PHP: 8.2
  */
@@ -13,13 +13,18 @@ register_activation_hook(__FILE__,function() {
     if (!\Bilvask\Subscriptions\Gateway::staging()) wp_die('This development build may only be activated on the approved Simply staging hostname.');
     (new \Bilvask\Subscriptions\Store())->install();
     foreach (['administrator','editor'] as $role) { $r=get_role($role); if ($r) $r->add_cap('bilvask_subscriptions'); }
-    update_option('bilvask_sub_version','0.2.5',false);
+    update_option('bilvask_sub_version','0.2.6',false);
 });
 // No visitor-driven billing cron is installed. Use the documented server/CLI trigger.
 add_action('plugins_loaded',function() {
     if (!\Bilvask\Subscriptions\Gateway::staging()) return;
     $engine=new \Bilvask\Subscriptions\Engine();
     new \Bilvask\Subscriptions\Front($engine);
+    // Preserve the editable theme navigation's hierarchy in its mobile link copy.
+    add_action('wp_enqueue_scripts',static function() {
+        wp_enqueue_script('bilvask-sub-navigation',plugins_url('assets/site-navigation.js',__FILE__),['bilvask-presentation'],'0.2.6',true);
+        wp_add_inline_style('bilvask-design','.bv-primary-nav .wp-block-navigation__submenu-container{background:#003c30!important;color:#f3f5ee!important;border:1px solid #62776b!important;min-width:180px}.bv-primary-nav .wp-block-navigation__submenu-container a{padding:12px 18px;color:#f3f5ee}.bv-primary-nav .wp-block-navigation__submenu-container a:hover{color:#82e34d}.mobile-menu-panel .bv-mobile-submenu{padding:0 0 8px 20px;border-left:2px solid #82e34d;margin:0 27px 12px}.mobile-menu-panel .bv-mobile-submenu a{display:flex;align-items:center;min-height:44px;padding:8px 12px;color:#f3f5ee;font-size:15px}.mobile-menu-panel .bv-mobile-submenu a:hover{background:#154d39;color:#82e34d}');
+    },30);
     new \Bilvask\Subscriptions\Admin($engine);
     \Bilvask\Subscriptions\AdminWorkspace::observeEnquiries($engine);
     add_filter('wp_mail',[\Bilvask\Subscriptions\ContactMailTemplates::class,'apply'],20);

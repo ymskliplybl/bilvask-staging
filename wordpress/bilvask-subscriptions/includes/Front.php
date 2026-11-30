@@ -100,6 +100,7 @@ final class Front {
         ob_start(); ?>
         <section class="bv-sub"><p class="eyebrow">MÁNAÐARHALD · TEST</p><h1>Vel títt vaskihald</h1>
         <p class="bv-test-note">Hetta er ein staging-test. Eingin verulig bílegging ella atgongd til vaskihøllina verður stovnað.</p>
+        <p><a href="<?php echo esc_url(home_url('/solutreytir/')); ?>" target="_blank" rel="noopener noreferrer">Sølutreytir <span aria-label="letur upp í nýggjum vindeyga">↗</span></a></p>
         <?php if ($this->notice) echo '<p class="bv-notice" role="status">'.esc_html($this->notice).'</p>';
         foreach (['verify','access'] as $purpose) if (isset($_GET[$purpose])) {
             $raw=(string)$_GET[$purpose];

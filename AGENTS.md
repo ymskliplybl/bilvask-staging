@@ -29,6 +29,8 @@
 - Preserve the established Faroese branding and mobile navigation when making targeted changes. Keep the Cloudflare prototype as a separate reference.
 - The enquiry forms were built as browser-only drafts. Confirm current behavior before describing them as live enquiry, booking, or payment flows.
 
+- Staging sales terms page `/solutreytir/` (page 98) uses the hosted Bilvask Dátuvernd template. Tron directed a contractual 14-day withdrawal right for unused subscriptions; first wash is use, payment/activation/key collection alone is not. Full unused withdrawal bypasses ordinary cancellation notice. Shared navigation nests Dátuvernd and Sølutreytir beneath Samband; footer and subscription checkout link Sølutreytir. These are staging changes only; see docs/RELEASE-STATE.md for deployment and verification.
+
 ## Working guidelines
 
 - Keep changes focused on the requested issue. Check the affected page or feature and avoid a broader review unless requested.

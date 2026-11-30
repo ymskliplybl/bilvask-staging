@@ -14,7 +14,7 @@ files = sorted(p for p in SOURCE.rglob('*') if p.is_file())
 assert files and (SOURCE / 'bilvask-subscriptions.php').is_file()
 version = re.search(r'\* Version: ([0-9.]+)', (SOURCE / 'bilvask-subscriptions.php').read_text(encoding='utf-8')).group(1)
 for p in files:
-    assert p.suffix in {'.php', '.css', '.txt'}, f'Unexpected package file: {p}'
+    assert p.suffix in {'.php', '.css', '.txt', '.js'}, f'Unexpected package file: {p}'
     assert p.name not in {'wp-config.php', '.env'}
 if args.check:
     print(f'Package boundary verified: {len(files)} plugin files; no theme/enquiry/database files.')
