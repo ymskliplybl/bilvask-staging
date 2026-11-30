@@ -212,6 +212,11 @@ final class Engine {
         else $a['state']='pending';
         $this->store->save($a);
         if ($a['state']==='authorized') {
+            if ($s['data']['end'] && $s['data']['end']<=time()) {
+                $a['data']['review']=true; $this->store->save($a);
+                $this->store->audit('authorization_after_termination',$s['id'],['attempt'=>$a['id']]);
+                return;
+            }
             // Explicit fallback capture, persisted before request; never repeat an uncertain capture.
             if (empty($a['data']['capture_requested'])) {
                 $a['data']['capture_requested']=time(); $this->store->save($a);
@@ -272,7 +277,13 @@ final class Engine {
     }
     public function process(array $s): void {
         $now=time();
-        foreach ($this->store->list('attempt',$s['id']) as $a) if (in_array($a['state'],['sending','uncertain','pending','authorized'],true)) $this->reconcile($a);
+        foreach ($this->store->list('attempt',$s['id']) as $a) if (in_array($a['state'],['sending','uncertain','pending','authorized'],true)) {
+            try { $this->reconcile($a); }
+            catch (\Throwable $e) {
+                // Provider availability cannot postpone local suspension or termination.
+                $this->store->audit('reconciliation_pending',$s['id'],['attempt'=>$a['id']]);
+            }
+        }
         $s=$this->store->get($s['id']);
         if ($s['data']['end'] && $s['data']['end']<=$now) {
             if ($s['state']!=='ended') { $s['state']='ended'; $s['data']['key_action']='disable_pending'; $this->store->save($s); $this->email($s['id'],'ended','Haldið er endað','Kundatænastan avgreiðir lykilin manuelt.'); }
@@ -281,7 +292,7 @@ final class Engine {
         foreach ($this->store->list('order',$s['id']) as $o) {
             if ($o['state']==='paid' || $o['data']['initial']) continue;
             if ($now >= $o['data']['due']+259200) {
-                if ($s['state']!=='suspended') { $s['state']='suspended'; $s['data']['key_action']='disable_pending'; $s['data']['suspended_at']=$now; $this->store->save($s); $this->email($s['id'],'suspend:'.$o['id'],'Haldið er steðgað','Skuldin stendur við. Nýggj mánaðargjøld eru steðgað. Kundatænastan avgreiðir lykilin manuelt.'.$this->accessBody($s['id'])); }
+                $this->suspend($s,$o);
                 return;
             }
             $slot=Rules::retrySlot($o['data']['due'],$now,$o['data']['consumed']);
@@ -302,6 +313,16 @@ final class Engine {
         $discount=$this->percent($s['data']['plan'],'existing',$period['start']);
         $amount=Rules::monthly($base,$discount);
         $o=$this->store->create('order',$ref,'unpaid',$period+['amount'=>$amount,'regular'=>$base,'percent'=>$discount,'coverage_start'=>$period['start'],'vat'=>Rules::roundRatio($amount,5),'initial'=>false,'due'=>$period['start'],'consumed'=>0,'attempts'=>0,'currency'=>'DKK','terms'=>$s['data']['terms_version'],'product'=>$s['data']['product']],$s['id']);
+        if ($now >= $period['start']+259200) {
+            $s['data']['review']='Scheduler recovered after grace; reconcile billing with customer before recovery.';
+            $this->suspend($s,$o); return;
+        }
         $this->charge($s,$o);
+    }
+    private function suspend(array $s,array $order): void {
+        if ($s['state']==='suspended') return;
+        $s['state']='suspended'; $s['data']['key_action']='disable_pending'; $s['data']['suspended_at']=time();
+        $this->store->save($s);
+        $this->email($s['id'],'suspend:'.$order['id'],'Haldið er steðgað','Skuldin stendur við. Nýggj mánaðargjøld eru steðgað. Kundatænastan avgreiðir lykilin manuelt.'.$this->accessBody($s['id']));
     }
 }

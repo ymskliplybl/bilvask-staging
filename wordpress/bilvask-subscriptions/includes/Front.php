@@ -34,7 +34,7 @@ final class Front {
         status_header(200);
         echo '<!doctype html><html lang="fo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mánaðarhald · Bilvask.fo staging</title>';
         // Private token pages must not run third-party analytics injected by wp_head/footer.
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.1.1"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main></body></html>'; exit;
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.1.2"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main></body></html>'; exit;
     }
     private function handle(): void {
         if (!Gateway::staging()) throw new \RuntimeException('Staging only.');
@@ -143,12 +143,12 @@ final class Front {
         <form method="post" class="bv-signup"><input type="hidden" name="bv_action" value="signup"><input type="hidden" name="bv_csrf" value="<?php echo esc_attr($this->csrf()); ?>">
         <label>Vaskipakki<select name="plan" required><?php foreach ($this->e->products() as $key=>$p) if (!empty($p['active'])) echo '<option '.selected(sanitize_key($_POST['plan']??$_GET['plan']??''),$key,false).' value="'.esc_attr($key).'">'.esc_html($p['name'].' — '.number_format($p['price']/100,2,',','.').' kr./mán.').'</option>'; ?></select></label>
         <?php foreach (['name'=>'Fornavn','surname'=>'Eftirnavn','phone'=>'Telefon','email'=>'Teldupostur','plate'=>'Nummarpláta'] as $key=>$label) echo $this->field($key,$label,$key==='email'?'email':($key==='phone'?'tel':'text'),sanitize_text_field(wp_unslash($_POST[$key]??''))); ?>
-        <label>Seks-siffrað eyðmerkingarkota<input id="bv-pin" name="pin" pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="off" value="<?php echo esc_attr(sprintf('%06d',random_int(0,999999))); ?>" required></label>
+        <label>Seks-siffrað eyðmerkingarkota<input id="bv-pin" name="pin" pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="off" value="<?php $submittedPin=$_POST['pin']??''; echo esc_attr(is_string($submittedPin) && preg_match('/^[0-9]{6}$/D',$submittedPin)?$submittedPin:sprintf('%06d',random_int(0,999999))); ?>" required></label>
         <p>Kotan er bert til eyðmerking í vaskihøllini — ikki til innritan á netinum. Tú kanst skriva tína egnu.</p>
-        <label class="bv-check"><input type="checkbox" name="pin_saved" required> Eg havi goymt mína seks-siffraðu kotu.</label>
-        <label class="bv-check"><input type="checkbox" name="eligible" required> Bilurin er persónbilur ella minni vørubilur, ið hóskar til útgerðina.</label>
+        <label class="bv-check"><input type="checkbox" name="pin_saved" <?php checked(!empty($_POST['pin_saved'])); ?> required> Eg havi goymt mína seks-siffraðu kotu.</label>
+        <label class="bv-check"><input type="checkbox" name="eligible" <?php checked(!empty($_POST['eligible'])); ?> required> Bilurin er persónbilur ella minni vørubilur, ið hóskar til útgerðina.</label>
         <details><summary>Les test-treytir</summary><pre><?php echo esc_html(file_get_contents(__DIR__.'/../terms.txt')); ?></pre></details>
-        <label class="bv-check"><input type="checkbox" name="terms" required> Eg góðkenni test-treytirnar. Fyrsta gjaldið verður lutfalsligt, síðan kalendaramánaðir. Uppsøgn er verandi mánaður + næsti mánaður.</label>
+        <label class="bv-check"><input type="checkbox" name="terms" <?php checked(!empty($_POST['terms'])); ?> required> Eg góðkenni test-treytirnar. Fyrsta gjaldið verður lutfalsligt, síðan kalendaramánaðir. Uppsøgn er verandi mánaður + næsti mánaður.</label>
         <button class="button" type="submit">Vátta teldupost og sí prís</button></form>
         <details><summary>Havi longu eitt test-hald</summary><?php echo $this->form('request_access','Send trygga slóð',$this->field('email','Teldupostur','email')); ?></details>
         <?php } ?>

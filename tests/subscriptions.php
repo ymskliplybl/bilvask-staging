@@ -1,6 +1,11 @@
 <?php
 /** Dependency-free contract tests, with an in-memory WordPress database/HTTP adapter. */
 declare(strict_types=1);
+namespace Bilvask\Subscriptions {
+    // Deterministic clock for outage tests; no production simulation switch or API.
+    function time(): int { return $GLOBALS['bv_test_now']??\time(); }
+}
+namespace {
 define('ARRAY_A','ARRAY_A');
 define('BILVASK_TEST_API_KEY','test-key');
 define('BILVASK_TEST_PRIVATE_KEY','test-private');
@@ -48,9 +53,21 @@ function sanitize_key($value) { return preg_replace('/[^a-z0-9_-]/','',strtolowe
 function is_email($value) { return filter_var($value,FILTER_VALIDATE_EMAIL)!==false; }
 function is_wp_error($value) { return $value instanceof Exception; }
 function wp_mail($to,$subject,$body) { global $mails; $mails[]=compact('to','subject','body'); return true; }
-function wp_remote_request($url,$args) { global $requests,$responses; $requests[]=compact('url','args'); if (!$responses) throw new RuntimeException('Simulated timeout'); return array_shift($responses); }
+function wp_remote_request($url,$args) { global $requests,$responses; $requests[]=compact('url','args'); if (!$responses) throw new RuntimeException('Simulated timeout'); $response=array_shift($responses); return is_callable($response)?$response($url,$args):$response; }
 function wp_remote_retrieve_response_code($r) { return $r['code']; }
 function wp_remote_retrieve_body($r) { return json_encode($r['body']); }
+function add_action(...$args) {}
+function add_shortcode(...$args) {}
+function esc_html($s) { return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8'); }
+function esc_attr($s) { return esc_html($s); }
+function esc_url($s) { return esc_html($s); }
+function wp_unslash($s) { return $s; }
+function sanitize_textarea_field($s) { return trim(strip_tags($s)); }
+function selected($a,$b,$echo=true) { $v=(string)$a===(string)$b?'selected="selected"':''; if($echo) echo $v; return $v; }
+function checked($a,$b=true,$echo=true) { $v=(bool)$a===(bool)$b?'checked="checked"':''; if($echo) echo $v; return $v; }
+function absint($n) { return abs((int)$n); }
+function current_user_can($capability) { return $GLOBALS['test_caps'][$capability]??false; }
+function wp_nonce_field($action) { echo '<input type="hidden" name="_wpnonce" value="test">'; }
 foreach (['Rules','Store','Gateway','Engine'] as $class) require __DIR__.'/../wordpress/bilvask-subscriptions/includes/'.$class.'.php';
 use Bilvask\Subscriptions\Rules;
 use Bilvask\Subscriptions\Engine;
@@ -131,4 +148,126 @@ check(count($first)===2 && $second[0]['id']>$first[1]['id'],'Persistent schedule
 $hard=payment($a,'failed'); $hard['operations'][0]['aq_status_code']='40135';
 check(!Rules::retryAllowed($hard) && Rules::retryAllowed(payment($a,'failed')),'Expired credential not retried; insufficient funds eligible');
 check(Rules::roundRatio(44900,5)===8980,'MVG included in 449 DKK is 89.80 DKK');
+
+// Recovery during a provider outage must not postpone local grace/termination rules.
+$sx=sub($e,'payment_issue'); $ox=order($e,$sx,time()-259201);
+$ax=$e->store->create('attempt','outagepending','pending',['order'=>$ox['id'],'provider_id'=>456],$sx['id']);
+$e->process($sx);
+check($e->store->get($sx['id'])['state']==='suspended','Provider outage cannot extend the grace deadline');
+
+$sx=sub($e,'ended',['end'=>time()-1]); $ox=order($e,$sx,time());
+$ax=$e->store->create('attempt','endedauthorized','pending',['order'=>$ox['id']],$sx['id']);
+$before=count($requests); $e->apply($ax,payment($ax,'authorized'));
+check(count($requests)===$before,'No fallback capture request after effective termination');
+
+$sx=sub($e,'verified',['authorized'=>false,'quote'=>array_merge(Rules::quote(44900,time()),['expires'=>time()-1])]);
+$before=count($requests); rejects(fn()=>$e->authorize($sx['id']),'Expired signup quote requires renewed acceptance');
+check(count($requests)===$before,'Expired quote sends no provider request');
+$before=count($requests); $e->initial($sx);
+check(!$e->store->list('order',$sx['id']) && count($requests)===$before,'Unauthorized or expired signup creates no bill');
+
+$token=$e->token($sx['id'],'access');
+rejects(fn()=>$e->consume($token,'verify'),'Email token cannot be used for a different purpose');
+check($e->consume($token,'access')===$sx['id'],'Wrong-purpose attempt does not destroy valid access token');
+$token=$e->token($sx['id'],'access',-1);
+rejects(fn()=>$e->consume($token,'access'),'Expired access link rejected');
+
+// Actual retry processing, with the HTTP adapter simulating provider replies.
+$sx=sub($e,'payment_issue'); $ox=order($e,$sx,time()-172801);
+$ox['data']['retry_allowed']=true; $ox['data']['last_attempt']=time()-172800; $e->store->save($ox);
+$reply=function($url,$args) {
+    $sent=json_decode($args['body'],true);
+    return ['code'=>200,'body'=>['id'=>789,'merchant_id'=>1234,'type'=>'Payment','order_id'=>$sent['order_id'],'currency'=>'DKK','test_mode'=>true,
+        'operations'=>[['type'=>'authorize','amount'=>$sent['amount'],'pending'=>false,'qp_status_code'=>'40000','aq_status_code'=>'40413']]]];
+};
+$responses=[$reply]; $before=count($requests); $e->process($sx);
+check(count($requests)===$before+1 && $e->store->get($ox['id'])['data']['consumed']===2,'Missed retry windows produce only one eligible attempt');
+$before=count($requests); $e->process($e->store->get($sx['id']));
+check(count($requests)===$before,'Immediate repeat scheduler run cannot burst another retry');
+
+$sx=sub($e,'payment_issue'); $ox=order($e,$sx,time()-259201); $ox['data']['retry_allowed']=true; $e->store->save($ox);
+$before=count($requests); $e->process($sx);
+check(count($requests)===$before && $e->store->get($sx['id'])['state']==='suspended','Expired grace suspends without automatic catch-up charge');
+
+$sx=sub($e,'cancellation_scheduled',['end'=>time()-1]);
+$ox=order($e,$sx,time()-86401); $ox['data']['retry_allowed']=true; $e->store->save($ox);
+$before=count($requests); $e->process($sx);
+check(count($requests)===$before && $e->store->get($sx['id'])['state']==='ended','Effective cancellation stops eligible retry requests');
+
+// Price safeguards must be enforced by the charge calculation, not only its email text.
+$sx=sub($e,'active',['next_due'=>Rules::period(time())['start'],
+    'price_change'=>['price'=>49900,'effective'=>Rules::period(time())['start'],'event'=>'missing-notice']]);
+$e->process($sx); $priced=$e->store->list('order',$sx['id']);
+check($priced[0]['data']['amount']===44900,'Unsent price-change notice preserves accepted base price');
+$sx=sub($e,'active',['next_due'=>Rules::period(time())['start'],
+    'price_change'=>['price'=>49900,'effective'=>Rules::period(time())['start'],'event'=>'failed-notice']]);
+$e->store->create('mail',$sx['id'].':failed-notice','failed',['event'=>'failed-notice'],$sx['id']);
+$e->process($sx); $priced=$e->store->list('order',$sx['id']);
+check($priced[0]['data']['amount']===44900,'Failed price-change notice cannot increase renewal');
+
+$options['bilvask_sub_campaigns']=['gull'=>['enabled'=>true,'audience'=>'existing','start'=>0,'end'=>PHP_INT_MAX,'percent'=>20]];
+$sx=sub($e,'active',['next_due'=>Rules::period(time())['start']]); $e->process($sx);
+$priced=$e->store->list('order',$sx['id']);
+check($priced[0]['data']['amount']===35920,'Existing-audience campaign applies to actual renewal order');
+unset($options['bilvask_sub_campaigns']);
+
+$input=['email'=>'intended@example.test','plan'=>'gull','name'=>'Fixture','surname'=>'Customer','phone'=>'000000','plate'=>'FIXTURE','pin'=>'000123','eligible'=>1,'terms'=>1,'pin_saved'=>1];
+$signup=$e->signup($input);
+check($signup['state']==='unverified' && password_verify('000123',$signup['data']['pin_hash']),'Signup stores hashed PIN and awaits email verification');
+check(!str_contains(json_encode($signup['data']),'000123'),'Plaintext PIN not persisted in signup record');
+$verification=end($mails); check(!str_contains($verification['body'],'000123'),'Verification email does not include PIN');
+$before=count($requests); $e->process($signup); check(count($requests)===$before,'Unverified signup cannot trigger a scheduled charge');
+
+$before=count($mails); $other=sub($e,'active',['email'=>'unapproved@example.invalid']);
+$e->email($other['id'],'blocked','Test','Do not send');
+check(count($mails)===$before,'Mail allowlist blocks unintended recipients');
+
+$sx=sub($e,'suspended',['authorized'=>true,'key_action'=>'disabled']);
+$p=Rules::period(time());
+$sx['data']['restart_offer']=$p+['amount'=>14900,'expires'=>time()+600,'staff'=>1]; $e->store->save($sx);
+$responses=[function($url,$args) { $d=json_decode($args['body'],true); return ['code'=>200,'body'=>payment(['ref'=>$d['order_id']],'captured',$d['amount'])]; }];
+$e->acceptRestart($sx['id']); $sx=$e->store->get($sx['id']);
+check($sx['state']==='active' && $sx['data']['key_action']==='enable_pending','Accepted paid restart restores entitlement, not physical key');
+$before=count($requests); rejects(fn()=>$e->acceptRestart($sx['id']),'Repeated restart acceptance cannot bill an active subscription');
+check(count($requests)===$before,'Repeated restart acceptance sends no duplicate charge');
+
+$GLOBALS['bv_test_now']=at('2026-12-04 08:00');
+$sx=sub($e,'active',['next_due'=>at('2026-12-01 00:00')]);
+$before=count($requests); $e->process($sx);
+check(count($requests)===$before && $e->store->get($sx['id'])['state']==='suspended','Scheduler returning after grace cannot send a late automatic first attempt');
+unset($GLOBALS['bv_test_now']);
+
+require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Front.php';
+require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Admin.php';
+$_COOKIE=[]; $_GET=['plan'=>'gull']; $_POST=['name'=>'Preserved','surname'=>'Customer','email'=>'intended@example.test','phone'=>'000000','plate'=>'TEST00','pin'=>'000123','eligible'=>1,'pin_saved'=>1,'terms'=>1];
+$front=new \Bilvask\Subscriptions\Front($e); $html=$front->render();
+check(str_contains($html,'value="Preserved"') && str_contains($html,'value="TEST00"'),'Validation redisplay preserves non-sensitive signup answers');
+check(str_contains($html,'value="000123"'),'Validation redisplay preserves the code the customer already saved');
+
+$admin=new \Bilvask\Subscriptions\Admin($e);
+$handle=new ReflectionMethod($admin,'handle');
+$GLOBALS['test_caps']=['bilvask_subscriptions'=>true,'manage_options'=>false];
+$_POST=['bv_admin'=>'settings'];
+rejects(fn()=>$handle->invoke($admin),'Editor cannot change protected gateway settings');
+$_POST=['bv_admin'=>'campaign','plan'=>'gull','enabled'=>1,'percent'=>'100','audience'=>'both','start'=>'2026-12-01','end'=>'2026-12-31'];
+rejects(fn()=>$handle->invoke($admin),'Admin campaign validation rejects free periods');
+$_POST['percent']='20'; $_POST['audience']='';
+rejects(fn()=>$handle->invoke($admin),'Campaign requires an explicit audience');
+$_POST['audience']='new'; $handle->invoke($admin);
+check(get_option('bilvask_sub_campaigns')['gull']['audience']==='new','Editor can configure approved operational discount audience');
+rejects(fn()=>$handle->invoke($admin),'Overlapping campaign cannot silently replace the accepted offer');
+$_POST=['bv_admin'=>'campaign','plan'=>'gull']; $handle->invoke($admin);
+check(empty(get_option('bilvask_sub_campaigns')['gull']),'Campaign can be explicitly disabled');
+
+$sx=sub($e,'active',['paid_through'=>Rules::period(time())['end'],'handover'=>'pending_customer_service']);
+$_POST=['bv_admin'=>'handover','subscription'=>$sx['id'],'key_reference'=>'TEST-KEY']; $handle->invoke($admin);
+$saved=$e->store->get($sx['id']);
+check($saved['state']==='active' && $saved['data']['handover']==='completed','Staff handover completion leaves paid entitlement active');
+$saved['state']='suspended'; $saved['data']['key_action']='disable_pending'; $e->store->save($saved);
+$_POST=['bv_admin'=>'key_done','subscription'=>$saved['id']]; $handle->invoke($admin); $saved=$e->store->get($saved['id']);
+check($saved['state']==='suspended' && $saved['data']['key_action']==='disabled','Physical key completion never changes financial entitlement');
+$_POST=['bv_admin'=>'pin_check','subscription'=>$saved['id'],'pin'=>'000123']; $handle->invoke($admin);
+check(!str_contains(json_encode($e->store->list('event',$saved['id'])),'000123'),'Staff PIN check does not log plaintext PIN');
+$_POST=[]; $_GET=[];
 echo "\n$count assertions passed. Provider, database and mail adapters simulated; no network or live payments.\n";
+}
