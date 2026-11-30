@@ -56,7 +56,8 @@ function wp_mail($to,$subject,$body) { global $mails; $mails[]=compact('to','sub
 function wp_remote_request($url,$args) { global $requests,$responses; $requests[]=compact('url','args'); if (!$responses) throw new RuntimeException('Simulated timeout'); $response=array_shift($responses); return is_callable($response)?$response($url,$args):$response; }
 function wp_remote_retrieve_response_code($r) { return $r['code']; }
 function wp_remote_retrieve_body($r) { return json_encode($r['body']); }
-function add_action(...$args) {}
+function add_action(...$args) { $GLOBALS['test_actions'][$args[0]][]=$args[1]; }
+function plugins_url($path,$file='') { return home_url('/wp-content/plugins/bilvask-subscriptions/'.ltrim($path,'./')); }
 function add_shortcode(...$args) {}
 function esc_html($s) { return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8'); }
 function esc_attr($s) { return esc_html($s); }
@@ -68,7 +69,7 @@ function checked($a,$b=true,$echo=true) { $v=(bool)$a===(bool)$b?'checked="check
 function absint($n) { return abs((int)$n); }
 function current_user_can($capability) { return $GLOBALS['test_caps'][$capability]??false; }
 function wp_nonce_field($action) { echo '<input type="hidden" name="_wpnonce" value="test">'; }
-foreach (['Rules','Store','Gateway','Engine'] as $class) require __DIR__.'/../wordpress/bilvask-subscriptions/includes/'.$class.'.php';
+foreach (['Rules','Store','Gateway','MailTemplates','Engine'] as $class) require __DIR__.'/../wordpress/bilvask-subscriptions/includes/'.$class.'.php';
 use Bilvask\Subscriptions\Rules;
 use Bilvask\Subscriptions\Engine;
 use Bilvask\Subscriptions\Gateway;
@@ -238,6 +239,7 @@ check(count($requests)===$before && $e->store->get($sx['id'])['state']==='suspen
 unset($GLOBALS['bv_test_now']);
 
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Front.php';
+require __DIR__.'/../wordpress/bilvask-subscriptions/includes/AdminWorkspace.php';
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Admin.php';
 $_COOKIE=[]; $_GET=['plan'=>'gull']; $_POST=['name'=>'Preserved','surname'=>'Customer','email'=>'intended@example.test','phone'=>'000000','plate'=>'TEST00','pin'=>'000123','eligible'=>1,'pin_saved'=>1,'terms'=>1];
 $front=new \Bilvask\Subscriptions\Front($e); $html=$front->render();
@@ -285,5 +287,59 @@ $GLOBALS['test_caps']=['bilvask_subscriptions'=>true];
 check(str_contains($front->render(),'value="intended@example.test"'),'Authenticated staff test form reuses the approved recipient');
 $GLOBALS['test_caps']=[];
 check(!str_contains($front->render(),'value="intended@example.test"'),'Public signup never exposes the configured test mailbox');
+// Operational workspace: preserve financial truth and prevent credential-link disclosure.
+
+$GLOBALS['test_caps']=['bilvask_subscriptions'=>true];
+
+\Bilvask\Subscriptions\MailTemplates::save('receipt','Hey {{customer}}: {{subject}}',"Hey {{customer}}\n{{message}}\nBilvask.fo");
+
+$rendered=\Bilvask\Subscriptions\MailTemplates::render('receipt:123','Goldið','14,97 kr.',['name'=>'Anna','surname'=>'Test']);
+
+check(str_contains($rendered['body'],'14,97 kr.') && str_contains($rendered['subject'],'Anna Test'),'Editable templates retain the engine-generated payment facts');
+
+rejects(fn()=>\Bilvask\Subscriptions\MailTemplates::save('receipt','Receipt','Missing facts'),'Template editor cannot remove mandatory payment facts and links');
+
+rejects(fn()=>\Bilvask\Subscriptions\MailTemplates::save('receipt','Receipt',"{{message}} {{unknown}}"),'Unknown template tokens are rejected');
+
+rejects(fn()=>\Bilvask\Subscriptions\MailTemplates::save('receipt',"Injected\nBcc: other@example.test",'{{message}}'),'Template subject cannot inject mail headers');
+
+$preview=\Bilvask\Subscriptions\MailTemplates::redact('Open https://staging.example/?bilvask-hald=1&access=SECRET and https://staging.example/?verify=SECRET2');
+
+check(!str_contains($preview,'SECRET'),'Private email preview redacts both verification and management tokens');
+
+$sx=sub($e); $e->email($sx['id'],'receipt:admin-ui','Receipt','Amount 14.97\nhttps://staging.example/?access=SECRET');
+
+$m=$e->store->find('mail',$sx['id'].':receipt:admin-ui');
+
+check(isset($m['data']['body']) && !str_contains($m['data']['body'],'SECRET') && str_contains(end($mails)['body'],'SECRET'),'Only the delivered email contains the private link; stored preview is redacted');
+
+\Bilvask\Subscriptions\AdminWorkspace::observeEnquiries($e);
+
+$hook=end($GLOBALS['test_actions']['wp_mail_succeeded']); $before=count($e->store->list('enquiry'));
+
+$hook(['subject'=>'Unrelated private mail','message'=>'Must not be collected']);
+
+check(count($e->store->list('enquiry'))===$before,'Enquiry observer ignores unrelated WordPress mail');
+
+$hook(['subject'=>'Bilvask.fo – Nýggjur fyrispurningur av heimasíðuni','message'=>'<p>Anna</p><p>Contact question</p>','to'=>'intended@example.test']);
+
+$r=$e->store->list('enquiry')[0];
+
+check($r['state']==='new' && $r['data']['delivery']==='transport_accepted' && !str_contains($r['data']['body'],'<p>'),'Existing contact mail is observed as a private plain-text enquiry without resending');
+
+$_POST=['bv_admin'=>'enquiry','enquiry'=>$r['id'],'state'=>'completed','note'=>'Called customer']; $handle->invoke($admin);
+
+check($e->store->get($r['id'])['state']==='completed','Staff can complete and annotate an enquiry');
+
+foreach (['overview','subscriptions','service','orders','products','templates','mail','enquiries','activity','settings'] as $view) {
+
+    $_GET=['view'=>$view]; ob_start(); $admin->screen(); $ui=ob_get_clean();
+
+    check(str_contains($ui,'bv-workspace') && str_contains($ui,'aria-current="page"') && !str_contains($ui,'?access=SECRET'),'Operational view renders safely: '.$view);
+
+}
+
+$_GET=[]; $_POST=[];
+
 echo "\n$count assertions passed. Provider, database and mail adapters simulated; no network or live payments.\n";
 }

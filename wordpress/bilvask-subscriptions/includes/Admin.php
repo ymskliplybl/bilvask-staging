@@ -32,6 +32,18 @@ final class Admin {
     }
     private function handle(): void {
         $action=sanitize_key($_POST['bv_admin']??'');
+        if ($action==='template') {
+            MailTemplates::save(sanitize_key($_POST['template']??''),wp_unslash($_POST['subject']??''),wp_unslash($_POST['body']??''));
+            $this->e->store->audit('template_updated',0,['template'=>sanitize_key($_POST['template']??'')]); return;
+        }
+        if ($action==='enquiry') {
+            $r=$this->e->store->get(absint($_POST['enquiry']??0));
+            if (!$r || $r['kind']!=='enquiry') throw new \DomainException('Enquiry not found.');
+            $state=sanitize_key($_POST['state']??'');
+            if (!in_array($state,['new','in_progress','completed'],true)) throw new \DomainException('Invalid enquiry state.');
+            $r['state']=$state; $r['data']['note']=sanitize_textarea_field(wp_unslash($_POST['note']??''));
+            $this->e->store->save($r); $this->e->store->audit('enquiry_updated',$r['id']); return;
+        }
         if ($action==='connection') {
             if (!current_user_can('manage_options')) throw new \DomainException('Administrator required for gateway diagnostics.');
             foreach (['api_key','private_key','merchant_id'] as $key) if (!Gateway::secret($key)) throw new \DomainException('Missing saved '.str_replace('_',' ',$key).'. Enter it in protected settings.');
@@ -136,16 +148,17 @@ final class Admin {
     }
     public function screen(): void {
         if (!current_user_can('bilvask_subscriptions')) return;
-        echo '<div class="wrap"><h1>Bilvask monthly subscriptions — STAGING / QUICKPAY TEST</h1><p>Production is untouched. No live mode exists in this build. Contact-form delivery is unchanged.</p>';
-        if ($this->notice) echo '<div class="notice notice-info"><p>'.esc_html($this->notice).'</p></div>';
-        echo '<p><a class="button button-primary" target="_blank" href="'.esc_url(home_url('/?bilvask-hald=1')).'">Open customer test flow</a></p>';
-        echo '<h2>Subscriptions</h2><form method="get"><input type="hidden" name="page" value="bilvask-subscriptions"><label>Find plate, name, email or reference <input name="q" value="'.esc_attr($_GET['q']??'').'"></label><label> Status <select name="status"><option value="">All</option>';
+        (new AdminWorkspace($this->e,$this))->screen($this->notice);
+    }
+    public function subscriptions(): void {
+        echo '<h2>Subscriptions</h2><form method="get"><input type="hidden" name="page" value="bilvask-subscriptions"><input type="hidden" name="view" value="subscriptions"><label>Find plate, name, email or reference <input name="q" value="'.esc_attr($_GET['q']??'').'"></label><label> Status <select name="status"><option value="">All</option>';
         foreach (['active','payment_issue','suspended','cancellation_scheduled','ended','pending_customer_service'] as $status) echo '<option '.selected($_GET['status']??'',$status,false).' value="'.esc_attr($status).'">'.esc_html($status).'</option>';
         echo '</select></label><button class="button">Filter</button></form>';
         $query=strtolower(sanitize_text_field(wp_unslash($_GET['q']??''))); $status=sanitize_key($_GET['status']??'');
-        $subs=$this->e->store->list('subscription',0,250);
+        $subs=AdminWorkspace::records($this->e->store,'subscription');
         foreach ($subs as $s) {
             $d=$s['data'];
+            if (!empty($_GET['subscription']) && (int)$_GET['subscription']!==$s['id']) continue;
             $hay=strtolower(implode(' ',[$d['plate'],$d['email'],$d['name'],$d['surname'],$s['ref']]));
             if ($query && !str_contains($hay,$query)) continue;
             if ($status && $status!==$s['state'] && $status!==$d['handover']) continue;
@@ -169,6 +182,8 @@ final class Admin {
             foreach ($this->e->store->list('mail',$s['id']) as $m) echo '<p>'.esc_html($m['data']['event'].' · '.$m['state'].' · '.$m['data']['to']).'</p>';
             echo '</details>';
         }
+    }
+    public function products(): void {
         echo '<h2>Products / discounts</h2><p>Prices include 25% MVG. Catalogue edits do not silently change existing agreements. Price increases require the separate protected notice above.</p>';
         foreach ($this->e->products() as $key=>$p) {
             echo '<h3>'.esc_html($p['name']).'</h3>';
@@ -177,6 +192,8 @@ final class Admin {
             if ($c) echo '<p>Saved campaign: '.esc_html($c['percent'].'% · '.$c['audience'].' · '.Rules::local($c['start'])->format('Y-m-d').' to '.Rules::local($c['end']-1)->format('Y-m-d')).'</p>';
             $this->form('campaign','Save campaign (uncheck enabled to remove)','<input type="hidden" name="plan" value="'.esc_attr($key).'"> <label><input type="checkbox" name="enabled"> Enabled</label> Percent '.$this->input('percent','20','number').' Audience <select name="audience"><option value="">Choose</option><option value="new">New only</option><option value="existing">Existing only</option><option value="both">Both</option></select> Start '.$this->input('start','','date').' End inclusive '.$this->input('end','','date'));
         }
+    }
+    public function settings(): void {
         echo '<h2>Scheduler</h2><p>Last successful task: '.esc_html(get_option('bilvask_sub_last_run')?gmdate('c',get_option('bilvask_sub_last_run')):'not run').'. Server cron must be configured separately; no visitor-driven billing.</p>';
         $this->form('run','Run staging task once');
         if (current_user_can('manage_options')) {
@@ -188,6 +205,5 @@ final class Admin {
             $fields='API key '.$this->input('api_key','','password').' Account private key '.$this->input('private_key','','password').' Merchant ID '.$this->input('merchant_id','','password').'<p>Intended test mailbox '.$this->input('test_email',get_option('bilvask_sub_test_email',''),'email').' Admin notification mailbox '.$this->input('admin_email',get_option('bilvask_sub_admin',get_option('admin_email')),'email').'</p><label><input type="checkbox" name="test_confirm"> I confirm dedicated test credentials and Quickpay test cards only</label><p><label><input type="checkbox" name="enable" '.checked(get_option('bilvask_sub_checkout_enabled'),true,false).'> Enable staging test checkout</label></p>';
             $this->form('settings','Save protected test settings',$fields);
         }
-        echo '</div>';
     }
 }

@@ -2,18 +2,18 @@
 /**
  * Plugin Name: Bilvask Monthly Subscriptions (Staging Test)
  * Description: Monthly wash subscriptions, passwordless access and Quickpay test payments. Staging only.
- * Version: 0.1.5
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 8.2
  */
 defined('ABSPATH') || exit;
-foreach (['Rules','Store','Gateway','Engine','Front','Admin'] as $class) require_once __DIR__.'/includes/'.$class.'.php';
+foreach (['Rules','Store','Gateway','MailTemplates','Engine','Front','AdminWorkspace','Admin'] as $class) require_once __DIR__.'/includes/'.$class.'.php';
 
 register_activation_hook(__FILE__,function() {
     if (!\Bilvask\Subscriptions\Gateway::staging()) wp_die('This development build may only be activated on the approved Simply staging hostname.');
     (new \Bilvask\Subscriptions\Store())->install();
     foreach (['administrator','editor'] as $role) { $r=get_role($role); if ($r) $r->add_cap('bilvask_subscriptions'); }
-    update_option('bilvask_sub_version','0.1.5',false);
+    update_option('bilvask_sub_version','0.2.0',false);
 });
 // No visitor-driven billing cron is installed. Use the documented server/CLI trigger.
 add_action('plugins_loaded',function() {
@@ -21,6 +21,7 @@ add_action('plugins_loaded',function() {
     $engine=new \Bilvask\Subscriptions\Engine();
     new \Bilvask\Subscriptions\Front($engine);
     new \Bilvask\Subscriptions\Admin($engine);
+    \Bilvask\Subscriptions\AdminWorkspace::observeEnquiries($engine);
     // Official WP Mail Logging hook: skip only this plugin's private mail, never contact mail.
     add_filter('wp_mail_logging_before_log_email',function($mail) {
         return \Bilvask\Subscriptions\Engine::$sendingPrivateMail ? null : $mail;

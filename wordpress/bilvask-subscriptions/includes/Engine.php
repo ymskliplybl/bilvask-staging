@@ -57,7 +57,9 @@ final class Engine {
         }
         $ref=$owner.':'.$event;
         if ($this->store->find('mail',$ref)) return;
-        $m=$this->store->create('mail',$ref,'sending',['to'=>$to,'subject'=>$subject,'event'=>$event,'at'=>time()],$owner);
+        $rendered=MailTemplates::render($event,$subject,$body,$s['data']);
+        $subject=$rendered['subject']; $body=$rendered['body'];
+        $m=$this->store->create('mail',$ref,'sending',['to'=>$to,'subject'=>$subject,'event'=>$event,'at'=>time(),'body'=>MailTemplates::redact($body)],$owner);
         self::$sendingPrivateMail=true;
         try { $ok=wp_mail($to,'[BILVASK TEST] '.$subject,$body); }
         finally { self::$sendingPrivateMail=false; }
