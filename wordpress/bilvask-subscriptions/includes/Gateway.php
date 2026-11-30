@@ -51,7 +51,7 @@ final class Gateway {
         if (!$id) throw new \RuntimeException('Missing persisted provider authorization.');
         $r=$this->request('/subscriptions/'.$id.'/link','PUT',[
             'amount'=>$d['quote']['amount'],'language'=>'da','auto_fee'=>false,
-            'continue_url'=>home_url('/?bilvask-hald=1&payment=return'),
+            'continue_url'=>home_url('/?bilvask-hald=1&payment=return'.($replace?'&card_return='.$id:'')),
             'cancel_url'=>home_url('/?bilvask-hald=1&payment=cancelled'),
             'callback_url'=>rest_url('bilvask-sub/v1/callback')]);
         if (!str_starts_with($r['url']??'','https://payment.quickpay.net/subscriptions/')) throw new \RuntimeException('Unexpected checkout destination.');

@@ -36,7 +36,7 @@ final class Front {
         status_header(200);
         echo '<!doctype html><html lang="fo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mánaðarhald · Bilvask.fo staging</title>';
         // Private token pages must not run third-party analytics injected by wp_head/footer.
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.2.8"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.8" defer></script></body></html>'; exit;
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.2.13"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.13" defer></script></body></html>'; exit;
     }
     private function handle(): void {
         if (!Gateway::staging()) throw new \RuntimeException('Staging only.');
@@ -88,7 +88,7 @@ final class Front {
                 $this->e->store->locked('sub:'.$s['id'],function() use($s) {
                     $s=$this->e->store->get($s['id']);
                     if (empty($s['data']['authorized']) || ($s['data']['end'] && $s['data']['end']<=time())) throw new \DomainException('Gjaldsheimild ella haldstíð skal kannast.');
-                    foreach ($this->e->store->list('order',$s['id']) as $o) if ($o['state']!=='paid' && $o['data']['end']>time()) {
+                    foreach ($this->e->store->list('order',$s['id']) as $o) if (!$waiting && $o['state']!=='paid' && $o['data']['end']>time()) {
                         if (empty($_POST['confirm_amount']) || (int)$_POST['confirm_amount']!==$o['data']['amount']) throw new \DomainException('Vátta upphæddina fyri at gjalda.');
                         $this->e->charge($s,$o); return;
                     }
@@ -106,6 +106,15 @@ final class Front {
     }
     private function paymentResult(array $s): string {
         $d=$s['data'];
+        $cardId=absint($_GET['card_return']??0);
+        if ($cardId) {
+            $updated=!empty($d['authorized']) && (int)($d['gateway_id']??0)===$cardId && empty($d['replacement_intent']);
+            $pending=(int)($d['replacement_id']??0)===$cardId && !empty($d['replacement_intent']);
+            $state=$updated?'card_updated':($pending?'pending':'review');
+            $title=$updated?'Gjaldskortið er dagført':($pending?'Vit vátta gjaldskortið':'Kundatænastan kannar gjaldskortið');
+            $message=$updated?'Nýggja gjaldsheimildin er váttað. Hetta er ikki ein nýggj gjaldsváttan.':($pending?'Bíða eina løtu. Støðan verður dagførd sjálvvirkandi. Dagfør ikki kortið av nýggjum, meðan vit bíða.':'Send ikki eina nýggja umbøn. Set teg í samband við kundatænastuna.');
+            return '<div id="bv-payment-result" data-subscription="'.(int)$s['id'].'" data-payment-result="'.esc_attr($state).'" class="bv-result" role="status" aria-live="polite"><h2>'.esc_html($title).'</h2><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return&card_return='.$cardId)).'">Dagfør støðuna</a></p></div>';
+        }
         $state='pending';
         $message='Vit bíða eftir gjaldsváttan frá Quickpay. Støðan verður dagførd sjálvvirkandi. Byrja ikki gjaldið av nýggjum, meðan vit kanna støðuna.';
         if (in_array($s['state'],['active','cancellation_scheduled'],true) && $d['paid_through']>time()) {
@@ -124,7 +133,7 @@ final class Front {
                 $state='quote_expired'; $message='Prísdømið er útgingið. Dagfør prísdømið niðanfyri og góðkenn tað, áðrenn tú heldur fram. Eingin nýggj gjaldsroynd verður gjørd við at kanna støðuna.';
             }
         }
-        return '<div id="bv-payment-result" data-payment-result="'.esc_attr($state).'" class="bv-result" role="status" aria-live="polite"><h2>'.($state==='paid'?'Títt vaskihald er virkið':'Gjaldsstøða').'</h2><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return')).'">Dagfør gjaldsstøðuna</a></p></div>';
+        return '<div id="bv-payment-result" data-subscription="'.(int)$s['id'].'" data-payment-result="'.esc_attr($state).'" class="bv-result" role="status" aria-live="polite"><h2>'.($state==='paid'?'Títt vaskihald er virkið':'Gjaldsstøða').'</h2><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return')).'">Dagfør gjaldsstøðuna</a></p></div>';
     }
     public function render(): string {
         if (!Gateway::staging()) return '';
@@ -153,11 +162,15 @@ final class Front {
             echo '</section>'; return ob_get_clean();
         }
         $s=$this->e->current();
-        if ($s) { $d=$s['data']; ?>
+        if ($s) { $d=$s['data'];
+            $onReturn=($_GET['payment']??'')==='return';
+            $resultHtml=($onReturn || in_array($s['state'],['active','cancellation_scheduled'],true))?$this->paymentResult($s):'';
+            $waiting=str_contains($resultHtml,'data-payment-result="pending"');
+            ?>
             <h2><?php echo esc_html($d['product']['name'].' · '.$d['plate']); ?></h2>
-            <?php if (($_GET['payment']??'')==='return' || in_array($s['state'],['active','cancellation_scheduled'],true)) echo $this->paymentResult($s); ?>
-            <?php if (in_array($s['state'],['verified','pending_auth'],true) && !$d['paid_through']) echo '<div class="bv-result" role="status"><h2>Telduposturin er váttaður — gjaldið manglar</h2><p><strong>Haldið er ikki virkið enn.</strong> Halt fram til Quickpay og gjald fyrsta gjaldið. Vit vátta haldið og senda tær eina gjaldsváttan, tá gjaldið er móttikið.</p></div>'; ?>
-            <p>Støða: <strong><?php echo esc_html($this->status($s['state'])); ?></strong></p>
+            <?php echo $resultHtml; ?>
+            <?php if (!$onReturn && in_array($s['state'],['verified','pending_auth'],true) && !$d['paid_through']) echo '<div class="bv-result" role="status"><h2>Telduposturin er váttaður — gjaldið manglar</h2><p><strong>Haldið er ikki virkið enn.</strong> Halt fram til Quickpay og gjald fyrsta gjaldið. Vit vátta haldið og senda tær eina gjaldsváttan, tá gjaldið er móttikið.</p></div>'; ?>
+            <p>Støða: <strong><?php echo esc_html($waiting?'Bíðar eftir váttan frá Quickpay':$this->status($s['state'])); ?></strong></p>
             <?php if ($d['end']) echo '<p>Seinasti dagur: '.esc_html(Rules::local($d['end']-1)->format('d-m-Y')).'</p>';
             if ($d['paid_through']) echo '<p>Goldið til: '.esc_html(Rules::local($d['paid_through']-1)->format('d-m-Y')).'</p>';
             if ($d['handover']==='pending_customer_service') echo '<p>Næsta stig: Heinta tín lykil — Tú kanst heinta tín talgilduga lykil í móttøkuni í Vaskihøllini. Minst til at goyma teldupostin við innritan, og tínari 6-tals kotu</p>';
@@ -168,7 +181,7 @@ final class Front {
                 echo $this->form('restart','Góðkenn og gjald test-upphædd','<label class="bv-check"><input type="checkbox" name="accept_restart" required> Eg góðkenni upphæddina og tíðarskeiðið. Næsta gjald verður fyrsta dag í næsta mánaði.</label>');
             }
             if (!empty($d['review'])) echo '<p>Kundatænastan má kanna gjald og haldstíð, áðrenn haldið kann byrja aftur.</p>';
-            if (in_array($s['state'],['verified','pending_auth'],true) && !$d['paid_through']) {
+            if (!$onReturn && in_array($s['state'],['verified','pending_auth'],true) && !$d['paid_through']) {
                 $q=$d['quote'];
                 if ($q['expires']<=time()) {
                     echo '<p>Prísdømið er útgingið. Dagfør prísin og kannað upphædd og tíðarskeið, áðrenn tú góðkennir gjaldið. Einki gjald verður tikið við at dagføra prísin.</p>';
@@ -180,10 +193,10 @@ final class Front {
             }
             foreach ($this->e->store->list('order',$s['id']) as $o) {
                 echo '<p>Bílegging '.(int)$o['id'].' · '.esc_html($o['data']['key']).' · '.esc_html(number_format($o['data']['amount']/100,2,',','.')).' kr. · '.esc_html($o['state']==='paid'?'Goldið':$o['state']).'</p>';
-                if ($o['state']!=='paid' && $o['data']['end']>time()) echo $this->form('recover','Gjald útistandandi test-gjald','<label class="bv-check"><input type="checkbox" required name="confirm_amount" value="'.(int)$o['data']['amount'].'"> Eg góðkenni hetta gjaldið.</label>');
+                if (!$waiting && $o['state']!=='paid' && $o['data']['end']>time()) echo $this->form('recover','Gjald útistandandi test-gjald','<label class="bv-check"><input type="checkbox" required name="confirm_amount" value="'.(int)$o['data']['amount'].'"> Eg góðkenni hetta gjaldið.</label>');
             }
             if ($d['paid_through'] && !in_array($s['state'],['unverified','ended'],true)) {
-                echo $this->form('card','Dagfør gjaldskort í Quickpay TEST');
+                if (!$waiting) echo $this->form('card','Dagfør gjaldskort í Quickpay TEST');
                 if (!$d['end']) echo $this->form('cancel','Vátta uppsøgn','<p>Um tú sigur upp í dag, endar haldið '.esc_html(Rules::local(Rules::cancellationEnd(time())-1)->format('d-m-Y')).'.</p>');
                 echo '<details><summary>Dagfør seks-siffraðu eyðmerkingarkotuna</summary>'.$this->form('reset_pin','Goym nýggja kotu','<label>Nýggj kota<input name="new_pin" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" required></label>').'</details>';
             }

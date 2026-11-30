@@ -272,6 +272,9 @@ $returnSub=sub($e,'pending_auth');
 $_COOKIE['bvsub_session']=$e->token($returnSub['id'],'session');
 $beforeReturnRequests=count($requests); $beforeReturnMails=count($mails);
 check(str_contains($front->render(),'data-payment-result="pending"'),'Payment return waits for provider confirmation instead of claiming success from redirect');
+$waitingHtml=$front->render();
+check(!str_contains($waitingHtml,'gjaldið manglar') && !str_contains($waitingHtml,'name="bv_action" value="checkout"') && !str_contains($waitingHtml,'name="bv_action" value="recover"'),'Pending provider return shows one waiting state without contradictory unpaid or repeat-payment controls');
+check(str_contains($waitingHtml,'data-subscription="'.$returnSub['id'].'"'),'Return status identifies its authenticated subscription for safe page replacement');
 $returnSub['state']='active'; $returnSub['data']['paid_through']=time()+3600;
 $e->store->save($returnSub);
 check(str_contains($front->render(),'data-payment-result="paid"'),'Same browser session sees verified paid state after asynchronous capture');
@@ -282,6 +285,18 @@ check(!str_contains($front->render(),'data-payment-result="paid"'),'Expired cove
 $returnSub['state']='pending_auth'; $returnSub['data']['review']='late capture'; $e->store->save($returnSub);
 check(str_contains($front->render(),'data-payment-result="review"'),'Staff-review payment does not display as paid');
 check(count($requests)===$beforeReturnRequests && count($mails)===$beforeReturnMails,'Refreshing return status cannot initiate charges or resend emails');
+$_GET=['payment'=>'return','card_return'=>701];
+$returnSub['state']='active'; $returnSub['data']['paid_through']=time()+3600; $returnSub['data']['gateway_id']=700; $returnSub['data']['authorized']=true; $returnSub['data']['replacement_id']=701; $returnSub['data']['replacement_intent']=time(); $returnSub['data']['replacement_ref']='brTest'; $returnSub['data']['review']=''; $e->store->save($returnSub);
+$cardHtml=$front->render();
+check(str_contains($cardHtml,'Vit vátta gjaldskortið') && str_contains($cardHtml,'data-payment-result="pending"') && !str_contains($cardHtml,'name="bv_action" value="card"'),'Card replacement return waits for stored provider confirmation and hides repeat card update');
+$returnSub['data']['gateway_id']=701; $returnSub['data']['replacement_id']=0; $returnSub['data']['replacement_intent']=0; $e->store->save($returnSub);
+check(str_contains($front->render(),'data-payment-result="card_updated"') && str_contains($front->render(),'Hetta er ikki ein nýggj gjaldsváttan.'),'Confirmed card replacement has its own success message without claiming another payment');
+$_GET['card_return']=999;
+check(str_contains($front->render(),'data-payment-result="review"'),'Unmatched card return cannot claim a confirmed update');
+$responses=[['code'=>200,'body'=>['url'=>'https://payment.quickpay.net/subscriptions/test-link']]];
+$returnSub['data']['replacement_id']=702; $returnSub['data']['replacement_ref']='brTest2';
+$e->gateway->checkout($returnSub,true); $cardRequest=json_decode($requests[array_key_last($requests)]['args']['body'],true);
+check(str_contains($cardRequest['continue_url'],'card_return=702'),'Replacement checkout return preserves the expected provider resource identity');
 $_COOKIE=[]; $_GET=[];
 
 $admin=new \Bilvask\Subscriptions\Admin($e);
