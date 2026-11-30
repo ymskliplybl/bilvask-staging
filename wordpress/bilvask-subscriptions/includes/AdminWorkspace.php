@@ -65,12 +65,12 @@ final class AdminWorkspace {
         foreach (self::records($this->e->store,'subscription') as $s) $this->subs[$s['id']]=$s;
         $views=['overview'=>'Yvirlit','subscriptions'=>'Hald & kundar','service'=>'Kundatænasta','orders'=>'Bíleggingar & gjøld','products'=>'Vørur & avsláttur','templates'=>'Teldupostboð & rás','mail'=>'Teldupostloggur','enquiries'=>'Fyrispurningar','activity'=>'Søgulisti','settings'=>'Uppseting'];
         $view=sanitize_key($_GET['view']??'overview'); if (!isset($views[$view])) $view='overview';
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.0"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.1"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
         foreach ($views as $key=>$label) echo '<a '.($view===$key?'aria-current="page"':'').' href="'.esc_url($this->url($key)).'">'.esc_html($label).'</a>';
         echo '</nav><p>WordPress · Admin / Editor</p></aside><main class="bv-main"><header class="bv-heading"><div><span class="bv-eyebrow">YVIRLIT & UMSITING</span><h1>'.esc_html($views[$view]).'</h1></div><a class="button" href="'.esc_url(home_url('/?bilvask-hald=1')).'" target="_blank" rel="noopener">Sí kundarás ↗</a></header><div class="bv-test">STAGING · QUICKPAY TEST — Verulig atgongd til vaskihøllina verður ikki stovnað.</div>';
         if ($notice) echo '<div role="status" class="bv-feedback">'.esc_html($notice).'</div>';
         if ($view==='overview') $this->overview();
-        elseif ($view==='subscriptions') { echo '<section class="bv-card">'; $this->admin->subscriptions(); echo '</section>'; }
+        elseif ($view==='subscriptions') $this->subscriptions();
         elseif ($view==='service') $this->service();
         elseif ($view==='orders') $this->orders();
         elseif ($view==='products') { echo '<section class="bv-card">'; $this->admin->products(); echo '</section>'; }
@@ -89,6 +89,13 @@ final class AdminWorkspace {
         echo '</div><section class="bv-card"><h2>Nýggjastu hald</h2>';
         $rows=[]; foreach (array_slice($this->subs,0,8,true) as $s) $rows[]=[$this->link($s['id']),esc_html($s['data']['name'].' '.$s['data']['surname']),esc_html($s['data']['plate']),esc_html($s['data']['product']['name']),$this->badge($s['state']),$this->badge($s['data']['handover'])];
         $this->table(['Hald','Kundi','Nummarpláta','Pakki','Støða','Kundatænasta'],$rows); echo '</section><section class="bv-card"><h2>Daglig viðgerð</h2><p>Gjøld, rættur til vask og fysiskur lykil eru hvør sítt. Ein goldin bílegging kann bíða eftir lyklaútflýggjan.</p><p>Prísir eru við 25% MVG. Verndaðar príshækkingar og uppsagnarfreistir verða varðveittar.</p></section>';
+    }
+    private function subscriptions(): void {
+        if (!empty($_GET['subscription'])) { echo '<section class="bv-card"><a href="'.esc_url($this->url('subscriptions')).'">← Øll hald</a>'; $this->admin->subscriptions(); echo '</section>'; return; }
+        $all=array_values($this->subs); echo '<section class="bv-card">'; $this->filters('subscriptions',$all,'Navn, teldupostur, nummarpláta ella tilvísing');
+        $all=$this->filtered($all,fn($s)=>$s['ref'].' '.implode(' ',[$s['data']['name'],$s['data']['surname'],$s['data']['plate'],$s['data']['email']]));
+        $rows=[]; foreach ($this->slice($all,'subscriptions') as $s) { $d=$s['data']; $rows[]=[$this->link($s['id']).'<small>'.esc_html($s['ref']).'</small>','<strong>'.esc_html($d['name'].' '.$d['surname']).'</strong><small>'.esc_html($d['email']).'</small>',esc_html($d['plate']),esc_html($d['product']['name']),$this->badge($s['state']),esc_html($this->date((int)$d['paid_through'])),esc_html($this->date((int)$d['next_due'])),$this->badge($d['handover'])]; }
+        $this->table(['Hald','Kundi','Bilur','Pakki','Støða','Goldið til','Næsta gjald','Kundatænasta'],$rows); echo '</section>';
     }
     private function service(): void {
         echo '<section class="bv-card"><h2>Lyklar & undantøk</h2><p>Avgreið lykilin manuelt og skráset arbeiðið á haldinum. Hetta broytir ikki gjaldsstøðuna.</p>';

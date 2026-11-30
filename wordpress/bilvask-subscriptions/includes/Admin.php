@@ -184,13 +184,17 @@ final class Admin {
         }
     }
     public function products(): void {
-        echo '<h2>Products / discounts</h2><p>Prices include 25% MVG. Catalogue edits do not silently change existing agreements. Price increases require the separate protected notice above.</p>';
+        echo '<h2>Mánaðarhald & avsláttur</h2><p>Prísir við 25% MVG. Vørubroytingar broyta ikki verandi avtalur. Príshækking verður fráboðað á haldinum við verndaðari freist.</p>';
         foreach ($this->e->products() as $key=>$p) {
-            echo '<h3>'.esc_html($p['name']).'</h3>';
-            $this->form('product','Save programme','<input type="hidden" name="plan" value="'.esc_attr($key).'"> Name '.$this->input('name',$p['name']).' Description '.$this->input('description',$p['description']).' Monthly DKK '.$this->input('price',number_format($p['price']/100,2,'.','')).'<label><input type="checkbox" name="active" '.checked($p['active'],true,false).'> Available</label>');
+            echo '<section class="bv-product"><h3>'.esc_html($p['name']).' · '.esc_html(number_format($p['price']/100,2,',','.')).' kr./mán.</h3>';
+            $fields='<input type="hidden" name="plan" value="'.esc_attr($key).'"><div class="bv-form-grid"><label>Navn '.$this->input('name',$p['name']).'</label><label>Mánaðarprísur við MVG '.$this->input('price',number_format($p['price']/100,2,'.','')).'</label><label>Lýsing '.$this->input('description',$p['description']).'</label><label>Atkomilig<input type="checkbox" name="active" '.checked($p['active'],true,false).'></label></div>';
+            $this->form('product','Goym vøru',$fields);
             $c=get_option('bilvask_sub_campaigns',[])[$key]??[];
-            if ($c) echo '<p>Saved campaign: '.esc_html($c['percent'].'% · '.$c['audience'].' · '.Rules::local($c['start'])->format('Y-m-d').' to '.Rules::local($c['end']-1)->format('Y-m-d')).'</p>';
-            $this->form('campaign','Save campaign (uncheck enabled to remove)','<input type="hidden" name="plan" value="'.esc_attr($key).'"> <label><input type="checkbox" name="enabled"> Enabled</label> Percent '.$this->input('percent','20','number').' Audience <select name="audience"><option value="">Choose</option><option value="new">New only</option><option value="existing">Existing only</option><option value="both">Both</option></select> Start '.$this->input('start','','date').' End inclusive '.$this->input('end','','date'));
+            echo '<details><summary>Avsláttur · '.(!empty($c['enabled'])?esc_html($c['percent'].'% · '.$c['audience']):'eingin virkin avtala').'</summary><p>Ein avsláttur fyri hvørja vøru. Eingin samanseting. Óvirkja verandi avtalu áðrenn nýggja skarandi avtalu.</p>';
+            $fields='<input type="hidden" name="plan" value="'.esc_attr($key).'"><label>Virkja avslátt<input type="checkbox" name="enabled" '.checked(!empty($c['enabled']),true,false).'></label><div class="bv-form-grid"><label>Prosent (1–99) '.$this->input('percent',(string)($c['percent']??20),'number').'</label><label>Hvør fær avslátt?<select name="audience"><option value="">Vel bólk</option>';
+            foreach (['new'=>'Nýggj hald','existing'=>'Verandi hald','both'=>'Bæði nýggj og verandi'] as $value=>$label) $fields.='<option value="'.$value.'" '.selected($c['audience']??'',$value,false).'>'.$label.'</option>';
+            $fields.='</select></label><label>Frá '.$this->input('start',!empty($c['start'])?Rules::local($c['start'])->format('Y-m-d'):'','date').'</label><label>Til og við '.$this->input('end',!empty($c['end'])?Rules::local($c['end']-1)->format('Y-m-d'):'','date').'</label></div>';
+            $this->form('campaign','Goym avslátt / óvirkja',$fields); echo '</details></section>';
         }
     }
     public function settings(): void {
