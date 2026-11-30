@@ -28,7 +28,7 @@ staging in `bilvask-staging`, Quickpay test mode only. Production remains untouc
 - Official Windows PHP 8.5.13 downloaded and SHA256 checked against vendor metadata;
   runtime stored locally under ignored `.tools/`.
 - All subscription PHP files pass syntax checks.
-- 40 dependency-free assertions pass, including payment callback replay, live-mode
+- 75 dependency-free assertions pass, including payment callback replay, live-mode
   rejection, timeout blocking, debt pause, cancellation and date/money boundaries.
 - These use simulated WordPress database, gateway and mail adapters, not live
   merchant settlement or a full WordPress concurrency harness.
@@ -51,3 +51,23 @@ staging in `bilvask-staging`, Quickpay test mode only. Production remains untouc
 First install was additive. Deactivation removes plugin routes/actions without deleting
 payment/customer records. Previous generated ZIPs are retained locally for code rollback;
 no production database restoration or staging-to-production overwrite is authorized.
+
+## Follow-up without Quickpay credentials
+
+Tron confirmed test API credentials are not currently available and authorized continued
+customer/Admin and simulated-payment testing. Checkout remains disabled; do not invent
+keys or add a simulation backdoor to the deployed payment callback.
+
+- Commit 30236f648297a77b799d34c36e0fc43fafd3c772 fixes provider reconciliation outages
+  postponing suspension, fallback captures after termination, scheduler recovery starting
+  a late automatic attempt after grace, and form errors replacing the customer's saved PIN.
+- Expanded 75-assertion suite includes actual Engine, Front render and Admin handler paths
+  with simulated WordPress/HTTP/mail adapters. No real email or payment was sent.
+- PR #1 CI run 46437138100 passed for that code commit (PHP syntax, contracts, package).
+- Version 0.1.2 ZIP SHA256:
+  17db262f5baa8f0e0ea73e1b323bfb1b7198bd7c75a0a8197d9a29f172e80e79.
+- Staging update attempted but file chooser operation timed out before Install Now was
+  submitted. Subsequent browser calls failed with Windows GetCursorPos / access denied.
+  Version 0.1.1 remains the last verified hosted version. Do not claim 0.1.2 deployed.
+- Resume the existing staging plugin installer once browser/desktop access returns;
+  verify chosen package and actual installed version before any retry.
