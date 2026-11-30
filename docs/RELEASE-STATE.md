@@ -121,3 +121,13 @@ keys or add a simulation backdoor to the deployed payment callback.
 - 107 simulated assertions, full PHP lint, package boundary and real PR CI 46471252585 passed.
 - Existing WP Mail Logging contact records are read-only projections; no mail-flow, SMTP, template or enquiry changes. Eight merged rows observed; prior test records #18/#19 visible. Contact source filter, recipient search and preview verified.
 - No emails sent/resubmitted. Production untouched. Rollback: retained 0.2.1 plugin ZIP; no schema/data migration.
+
+## Contact template editors — 0.2.5
+
+- Installed on Simply staging only. Deployed code cc5ffeb5f37f5d6a4ae8fc2d5e3fdc476eb9a379.
+- ZIP SHA256 15e66d172e9a8d1afb803278b3d62a80f5674f91ddc33472526c8c1559a8ac7d.
+- Temporary edited-subject/intro contact test sent via existing form: WP Mail Logging #20/#21, both transport accepted. Date and unconfirmed-booking warning retained. Existing recipients and Reply-To verified.
+- Unified history recognizes edited subjects after WordPress/header-storage compatibility fix. First test enquiry was not captured before that fix; normalized-header capture is regression-tested locally. No fabricated history or extra test send.
+- Both templates restored to current original wording, saved and preview-verified. No SMTP, recipient, queue, production or Starvsportal2 change.
+- Deployed-code PR CI 46473285980 passed; 120 local assertions and full PHP lint passed (including added test-only commit 783eebc).
+- Final test-only commit 783eebc PR CI run 46473554946 passed (120 assertions).
