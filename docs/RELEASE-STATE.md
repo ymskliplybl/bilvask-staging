@@ -113,3 +113,11 @@ keys or add a simulation backdoor to the deployed payment callback.
 - Success response observed. Admin enquiry #25 persisted exact content; completed status and staff note saved successfully.
 - WP Mail Logging successful records #18 Admin notification (existing info@bilvask.fo recipient) and #19 customer confirmation (info@mediatron.dk) verified; notification body matched the test reference. Transport acceptance, not inbox delivery.
 - No code, SMTP settings, production site or Starvsportal2 changes. Contact templates/delivery unchanged. New subscription Admin email log currently covers subscription messages; contact email evidence is in the existing WP Mail Logging screen.
+
+## Unified contact/subscription email log — 0.2.2
+
+- Installed and verified on Simply staging only, code 3ccd2382a64275d435c5cabb9619e75c34cba769.
+- Package SHA256 cc3ab233089414aed923133c4115579570536dd405f9396a5cd8e773f86121dc.
+- 107 simulated assertions, full PHP lint, package boundary and real PR CI 46471252585 passed.
+- Existing WP Mail Logging contact records are read-only projections; no mail-flow, SMTP, template or enquiry changes. Eight merged rows observed; prior test records #18/#19 visible. Contact source filter, recipient search and preview verified.
+- No emails sent/resubmitted. Production untouched. Rollback: retained 0.2.1 plugin ZIP; no schema/data migration.

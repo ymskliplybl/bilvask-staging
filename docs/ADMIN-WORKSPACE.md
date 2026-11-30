@@ -1,6 +1,6 @@
 # Bilvask operational Admin workspace
 
-Implemented 30 November 2026, subscription plugin 0.2.1, staging only.
+Implemented 30 November 2026, subscription plugin 0.2.2, staging only.
 
 ## User workflow
 
@@ -64,13 +64,14 @@ plaintext identification PINs, or reusable login links are exposed in previews.
   (Admin notification to the existing info@bilvask.fo) and #19 (confirmation to
   info@mediatron.dk) were verified at 17:09:30/32 as displayed in that log.
   Inbox delivery was not independently verified. Provider tests were not resumed.
-  Contact emails remain in WP Mail Logging; the workspace email-history view
-  currently contains subscription messages only.
+  Contact emails remain in WP Mail Logging and are now projected read-only into
+  the workspace email-history view alongside subscription messages.
 - Responsive checks: 1440×1000 desktop and 390×844 mobile; temporary viewport reset.
 - Third-party review/setup advertisements are hidden only inside this workspace.
 - Existing contact templates are preserved in the enquiry plugin and are not
   editable here. Subscription templates are editable here. No bulk destructive
-  actions, CSV export or historical email import are included in this version.
+  actions or CSV export are included in this version. Existing contact mail
+  history is displayed in place, without import or duplicate storage.
 - Read views scan records in batches before filtering/pagination. This is suitable
   for the current small dataset; indexed SQL filtering should precede large-scale use.
 
@@ -85,3 +86,30 @@ No schema change or destructive migration. Previous ZIP 0.1.5 is retained locall
 Reinstalling it rolls back code while retaining records/options (including new
 templates/enquiry history, which old code will not display). A database restoration
 was not tested or performed. This is not authorization to publish to production.
+
+## Unified email log — 0.2.2
+
+`ContactMailLog.php` reads the existing prefixed WP Mail Logging table, restricted
+to the two exact Bilvask contact-mail subjects (Admin and customer confirmation).
+It maps successful/failed states using the upstream error-column semantics,
+converts HTML to escaped plain-text previews and applies secure-link redaction.
+No write, retry, delivery hook, schema migration or SMTP change was introduced.
+Missing optional source table yields an empty contact projection without losing
+subscription history. Historical records remain owned by WP Mail Logging; its
+retention/deletion policy therefore also governs their visibility here.
+
+The merged view sorts both sources newest first and shares recipient/subject
+search, state filtering and pagination. The Slag filter selects all, subscriptions,
+or contact emails. Contact rows show their WP Mail Logging ID, not a misleading
+subscription link. Unrelated WordPress mail is excluded.
+
+Verified on staging: eight merged messages; #19 customer test confirmation and
+#18 contact Admin notice; contact-only + info@mediatron.dk returns one result;
+expanding it shows the existing confirmation body. No send/resend occurred.
+107 simulated assertions, PHP lint and PR CI run 46471252585 passed for code
+3ccd2382a64275d435c5cabb9619e75c34cba769. Missing table, unrelated mail exclusion,
+failed-state mapping, redacted previews and read-only behavior are covered.
+
+Upstream schema/state references:
+https://github.com/awesomemotive/wp-mail-logging/blob/master/src/WPML_Plugin.php
+https://github.com/awesomemotive/wp-mail-logging/blob/master/src/Model/Email_Log_Collection.php
