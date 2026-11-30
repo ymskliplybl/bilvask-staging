@@ -1,5 +1,7 @@
 # Bilvask monthly subscriptions — complete project prompt
 
+**Authorization update — 30 November 2026:** Tron approved this prompt and the attached final proposal and authorized development on Simply staging in bilvask-staging using Quickpay test mode. Earlier awaiting-approval/hold wording below describes the proposal history and is superseded for staging development only. Production publishing remains on hold. See release-state notes for actual verification.
+
 Prepared for Tron's approval, 30 November 2026. This replaces the earlier booking-system scope. Keep this filename for existing links. No implementation or production release is authorized by saving this proposal.
 
 ## 1. Assignment and scope

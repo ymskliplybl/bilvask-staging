@@ -17,7 +17,7 @@ staging in `bilvask-staging`, Quickpay test mode only. Production remains untouc
   at 2026-11-30T13:56:36Z with no subscriptions present.
 - Existing hosted enquiry plugin remains 1.0.2; it was not replaced by the newer
   deferred local source. Theme, production, SMTP settings and contact mail unchanged.
-- 0.1.1 package prepared for update: private pages omit analytics hooks; plugin mail
+- 0.1.1 package installed successfully via WP plugin replacement and frontend verified: private pages omit analytics hooks; plugin mail
   excluded from WP Mail Logging only while this plugin sends; homepage monthly
   catalogue/CTA integration uses a staging render filter; scheduler cursor persists.
 - Checkout remains disabled. No merchant credentials or intended test mailbox have
@@ -32,6 +32,7 @@ staging in `bilvask-staging`, Quickpay test mode only. Production remains untouc
   rejection, timeout blocking, debt pause, cancellation and date/money boundaries.
 - These use simulated WordPress database, gateway and mail adapters, not live
   merchant settlement or a full WordPress concurrency harness.
+- Staging 0.1.1: homepage prices/plan links and selected Gull carried into signup; 390px mobile layout inspected; unapproved artificial recipient rejected before signup/mail. No test subscription was created by this check.
 - Package boundary checked: only subscription plugin files; no theme, enquiry queue,
   database dump or credentials.
 
@@ -43,7 +44,7 @@ staging in `bilvask-staging`, Quickpay test mode only. Production remains untouc
   plugin activation/manual task is not a persistent server schedule.
 - Real MySQL concurrency/failure recovery and remaining full workflow acceptance.
 - Finish exact-wording email templates/resend controls and all production legal details.
-- PR CI and actual staged package version correspondence will be recorded after runs.
+- Draft PR #1 CI run 46434362820 passed for commit 4ff64bf. Main protected=false, read-only checked; no rules/settings changed. The deployed 0.1.1 ZIP corresponds to the plugin files in that commit (SHA256 690e7bb83a9a3ed74f75a3a1864d153376d9e4bd8f2e01c5f2fd807fed829245).
 
 ## Recovery
 
