@@ -57,9 +57,15 @@ plaintext identification PINs, or reusable login links are exposed in previews.
 - Browser verified overview with three existing test subscriptions; customer
   search QPTEST03 returns one record; product editor desktop/mobile; email log
   with three historical verification emails; template save with original defaults.
-- No paid orders or enquiry records existed during browser checks. Empty states
-  were checked. Contact observation/status editing were tested with adapters,
-  not by sending a new staging contact email. Provider tests were not resumed.
+- Initial browser checks had no paid orders or enquiries. A subsequent authorized
+  end-to-end contact test on 30 November created enquiry #25, reference
+  BV-CONTACT-20261130-A. Form success, persisted content, completed status and
+  staff note were browser-verified. WP Mail Logging successful records #18
+  (Admin notification to the existing info@bilvask.fo) and #19 (confirmation to
+  info@mediatron.dk) were verified at 17:09:30/32 as displayed in that log.
+  Inbox delivery was not independently verified. Provider tests were not resumed.
+  Contact emails remain in WP Mail Logging; the workspace email-history view
+  currently contains subscription messages only.
 - Responsive checks: 1440×1000 desktop and 390×844 mobile; temporary viewport reset.
 - Third-party review/setup advertisements are hidden only inside this workspace.
 - Existing contact templates are preserved in the enquiry plugin and are not

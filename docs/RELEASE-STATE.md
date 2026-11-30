@@ -106,3 +106,10 @@ keys or add a simulation backdoor to the deployed payment callback.
 - Desktop/mobile overview, search, product view, mail history and unchanged-default template save verified. No paid orders or contact records existed; contact capture remains adapter-tested only.
 - Detailed capabilities, boundaries and recovery: docs/ADMIN-WORKSPACE.md. Production, Starvsportal2 and existing contact delivery unchanged; no provider test resumed.
 
+
+## Contact end-to-end test — 30 November 2026
+
+- Authorized test submitted through the staging homepage contact form with info@mediatron.dk, artificial details and reference BV-CONTACT-20261130-A.
+- Success response observed. Admin enquiry #25 persisted exact content; completed status and staff note saved successfully.
+- WP Mail Logging successful records #18 Admin notification (existing info@bilvask.fo recipient) and #19 customer confirmation (info@mediatron.dk) verified; notification body matched the test reference. Transport acceptance, not inbox delivery.
+- No code, SMTP settings, production site or Starvsportal2 changes. Contact templates/delivery unchanged. New subscription Admin email log currently covers subscription messages; contact email evidence is in the existing WP Mail Logging screen.
