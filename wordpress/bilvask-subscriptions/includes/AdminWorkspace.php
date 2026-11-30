@@ -15,7 +15,7 @@ final class AdminWorkspace {
     public static function observeEnquiries(Engine $e): void {
         // Observe the existing synchronous contact mail. Never replace/retry/suppress it.
         $record=function(array $mail,string $delivery) use($e) {
-            if (Engine::$sendingPrivateMail || ($mail['subject']??'')!=='Bilvask.fo – Nýggjur fyrispurningur av heimasíðuni') return;
+            if (Engine::$sendingPrivateMail || ContactMailTemplates::kind($mail['subject']??'',$mail['headers']??[])!=='admin') return;
             $body=(string)($mail['message']??'');
             $ref=wp_generate_uuid4();
             $text=html_entity_decode(strip_tags(preg_replace('~</(?:p|div|tr|h[1-6])>|<br\s*/?>~i',"\n",$body)),ENT_QUOTES,'UTF-8');
@@ -67,7 +67,7 @@ final class AdminWorkspace {
         foreach (self::records($this->e->store,'subscription') as $s) $this->subs[$s['id']]=$s;
         $views=['overview'=>'Yvirlit','subscriptions'=>'Hald & kundar','service'=>'Kundatænasta','orders'=>'Bíleggingar & gjøld','products'=>'Vørur & avsláttur','templates'=>'Teldupostboð & rás','mail'=>'Teldupostloggur','enquiries'=>'Fyrispurningar','activity'=>'Søgulisti','settings'=>'Uppseting'];
         $view=sanitize_key($_GET['view']??'overview'); if (!isset($views[$view])) $view='overview';
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.2"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.3"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
         foreach ($views as $key=>$label) echo '<a '.($view===$key?'aria-current="page"':'').' href="'.esc_url($this->url($key)).'">'.esc_html($label).'</a>';
         echo '</nav><p>WordPress · Admin / Editor</p></aside><main class="bv-main"><header class="bv-heading"><div><span class="bv-eyebrow">YVIRLIT & UMSITING</span><h1>'.esc_html($views[$view]).'</h1></div><a class="button" href="'.esc_url(home_url('/?bilvask-hald=1')).'" target="_blank" rel="noopener">Sí kundarás ↗</a></header><div class="bv-test">STAGING · QUICKPAY TEST — Verulig atgongd til vaskihøllina verður ikki stovnað.</div>';
         if ($notice) echo '<div role="status" class="bv-feedback">'.esc_html($notice).'</div>';
@@ -133,7 +133,17 @@ final class AdminWorkspace {
             $preview=MailTemplates::render($key,'Dømi um teldupost','[Váttaðar upplýsingar, upphædd, freist og trygg slóð frá skipanini]',['name'=>'Anna','surname'=>'Dømi','plate'=>'AB123','product'=>['name'=>'Gull']]);
             echo '<details><summary>Forskoðan av goymdum frymli · dømi</summary><h3>'.esc_html($preview['subject']).'</h3><pre>'.esc_html($preview['body']).'</pre></details></details></section>';
         }
-        echo '<section class="bv-card"><h2>Kontaktfrymlar</h2><p>Verandi kontaktváttan og Admin-boð verða varðveitt í Bilvask enquiry-plugininum. Henda útgávan broytir ikki SMTP ella kontaktboða-innihald.</p></section>';
+        echo '<section class="bv-card"><h2>Kontaktfrymlar</h2><p>Broyt orðing og evni. Móttakarar, Reply-To, sendirás og dynamiskar upplýsingar verða varðveitt. Goymsla sendir ongan teldupost.</p></section>';
+        foreach (['customer'=>'Kontaktváttan til kundan','admin'=>'Kontaktfráboðan til Admin'] as $key=>$label) {
+            $t=ContactMailTemplates::get($key);
+            echo '<section class="bv-card"><details><summary><strong>'.esc_html($label).'</strong></summary>';
+            $fields='<input type="hidden" name="template" value="'.$key.'">';
+            foreach (['subject'=>'Evni','title'=>'Yvirskrift','intro'=>'Inngangur','closing'=>'Endi'] as $field=>$name) {
+                $fields.='<label>'.$name.(in_array($field,['intro','closing'],true)?'<textarea name="'.$field.'" rows="4" required>'.esc_html($t[$field]).'</textarea>':'<input name="'.$field.'" maxlength="200" value="'.esc_attr($t[$field]).'" required>').'</label>';
+            }
+            $this->form('contact_template','Goym kontaktfrymil',$fields);
+            echo '<details><summary>Forskoðan av goymdum frymli · dømi</summary><h3>'.esc_html($t['subject']).'</h3><pre>'.esc_html($t['title']."\n\n".$t['intro']."\n\n".($key==='admin'?'[Navn, teldupostur, telefon, tænasta, bilslag, ynsktur dagur, pakki og viðmerking frá fyrispurninginum]':'[Ynsktur dagur og óváttað bíleggingarstøða frá fyrispurninginum]')."\n\n".$t['closing']).'</pre></details></details></section>';
+        }
     }
     private function enquiries(): void {
         $all=self::records($this->e->store,'enquiry'); echo '<section class="bv-card"><p>Kontaktfyrispurningar verða skrásettar frá hesi útgávuni, tá verandi kontakt-plugin sendir Admin-boð. Eldri fyrispurningar verða ikki innfluttar. Hetta er ikki ein bíleggingarváttan.</p>';

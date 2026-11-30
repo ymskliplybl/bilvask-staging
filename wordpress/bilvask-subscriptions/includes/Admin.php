@@ -32,6 +32,11 @@ final class Admin {
     }
     private function handle(): void {
         $action=sanitize_key($_POST['bv_admin']??'');
+        if ($action==='contact_template') {
+            $key=sanitize_key($_POST['template']??'');
+            ContactMailTemplates::save($key,wp_unslash($_POST));
+            $this->e->store->audit('contact_template_updated',0,['template'=>$key]); return;
+        }
         if ($action==='template') {
             MailTemplates::save(sanitize_key($_POST['template']??''),wp_unslash($_POST['subject']??''),wp_unslash($_POST['body']??''));
             $this->e->store->audit('template_updated',0,['template'=>sanitize_key($_POST['template']??'')]); return;

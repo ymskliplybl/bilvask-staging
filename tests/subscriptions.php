@@ -26,7 +26,7 @@ class TestDB {
     public function get_results(string $query,$format): array {
         if (str_contains($query,'FROM wp_wpml_mails')) {
             preg_match('/mail_id>(\d+)/',$query,$m); $after=(int)($m[1]??0);
-            $rows=array_values(array_filter($this->contactRows,fn($r)=>$r['mail_id']>$after && in_array($r['subject'],[\Bilvask\Subscriptions\ContactMailLog::ADMIN_SUBJECT,\Bilvask\Subscriptions\ContactMailLog::CUSTOMER_SUBJECT],true)));
+            $rows=array_values(array_filter($this->contactRows,fn($r)=>$r['mail_id']>$after && \Bilvask\Subscriptions\ContactMailTemplates::kind($r['subject'],$r['headers']??[])!==''));
             usort($rows,fn($a,$b)=>$a['mail_id']<=>$b['mail_id']); return array_slice($rows,0,250);
         }
         $rows=array_values($this->rows);
@@ -247,6 +247,7 @@ check(count($requests)===$before && $e->store->get($sx['id'])['state']==='suspen
 unset($GLOBALS['bv_test_now']);
 
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Front.php';
+require __DIR__.'/../wordpress/bilvask-subscriptions/includes/ContactMailTemplates.php';
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/ContactMailLog.php';
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/AdminWorkspace.php';
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Admin.php';
@@ -296,6 +297,26 @@ $GLOBALS['test_caps']=['bilvask_subscriptions'=>true];
 check(str_contains($front->render(),'value="intended@example.test"'),'Authenticated staff test form reuses the approved recipient');
 $GLOBALS['test_caps']=[];
 check(!str_contains($front->render(),'value="intended@example.test"'),'Public signup never exposes the configured test mailbox');
+// Contact templates change presentation only, and retain exact original defaults.
+$contactDefaults=\Bilvask\Subscriptions\ContactMailTemplates::defaults();
+$originalHtml='<h1 style="font-size:24px;margin:4px 0 12px">'.$contactDefaults['customer']['title'].'</h1><p style="margin:0 0 20px">'.$contactDefaults['customer']['intro'].'</p><div>Ynsktur dagur: 01-12-2026. Ynskti dagurin er ikki váttaður.</div><p style="margin:20px 0 0">Vinarliga<br>Bilvask.fo</p>';
+$mail=['to'=>'intended@example.test','subject'=>$contactDefaults['customer']['subject'],'message'=>$originalHtml,'headers'=>['Reply-To: info@bilvask.fo','Content-Type: text/html; charset=UTF-8'],'attachments'=>[]];
+$defaultMail=\Bilvask\Subscriptions\ContactMailTemplates::apply($mail);
+check($defaultMail['message']===$originalHtml && $defaultMail['subject']===$mail['subject'],'Unedited contact template preserves current wording and HTML byte-for-byte');
+check($defaultMail['to']===$mail['to'] && array_slice($defaultMail['headers'],0,2)===$mail['headers'],'Template application preserves recipients, Reply-To and content type');
+$edited=$contactDefaults['customer']; $edited['subject']='Edited contact test'; $edited['intro']='Edited introduction <script>unsafe</script>';
+\Bilvask\Subscriptions\ContactMailTemplates::save('customer',$edited);
+$changed=\Bilvask\Subscriptions\ContactMailTemplates::apply($mail);
+check($changed['subject']==='Edited contact test' && str_contains($changed['message'],'Edited introduction') && !str_contains($changed['message'],'<script>'),'Contact subject and introduction use saved plain-text settings');
+check(str_contains($changed['message'],'Ynsktur dagur: 01-12-2026. Ynskti dagurin er ikki váttaður.'),'Dynamic date and non-booking status survive contact template editing');
+check(\Bilvask\Subscriptions\ContactMailTemplates::kind($changed['subject'],$changed['headers'])==='customer','Edited subjects retain contact identity for the unified email log');
+check(\Bilvask\Subscriptions\ContactMailTemplates::kind($changed['subject'],serialize($changed['headers']))==='customer','Edited contact identity survives WP Mail Logging serialized headers');
+$unrelated=['subject'=>'Another mail','message'=>'Unchanged','headers'=>[]];
+check(\Bilvask\Subscriptions\ContactMailTemplates::apply($unrelated)===$unrelated,'Unrelated and subscription emails are not changed by contact template filter');
+$edited['subject']="Bad\nBcc: other@example.test";
+rejects(fn()=>\Bilvask\Subscriptions\ContactMailTemplates::save('customer',$edited),'Contact template subject rejects header injection');
+\Bilvask\Subscriptions\ContactMailTemplates::save('customer',$contactDefaults['customer']);
+check(\Bilvask\Subscriptions\ContactMailTemplates::apply($mail)['message']===$originalHtml,'Saving original contact defaults restores exact original output');
 // Read-only unified mail projection, including historical contact records.
 $wpdb->contactRows=[
     ['mail_id'=>18,'timestamp'=>'2026-11-30 17:09:30','receiver'=>'admin@example.test','subject'=>\Bilvask\Subscriptions\ContactMailLog::ADMIN_SUBJECT,'message'=>'<p>Contact test</p><script>alert(1)</script>','error'=>''],
