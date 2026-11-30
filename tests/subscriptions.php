@@ -311,6 +311,8 @@ check($changed['subject']==='Edited contact test' && str_contains($changed['mess
 check(str_contains($changed['message'],'Ynsktur dagur: 01-12-2026. Ynskti dagurin er ikki váttaður.'),'Dynamic date and non-booking status survive contact template editing');
 check(\Bilvask\Subscriptions\ContactMailTemplates::kind($changed['subject'],$changed['headers'])==='customer','Edited subjects retain contact identity for the unified email log');
 check(\Bilvask\Subscriptions\ContactMailTemplates::kind($changed['subject'],serialize($changed['headers']))==='customer','Edited contact identity survives WP Mail Logging serialized headers');
+check(\Bilvask\Subscriptions\ContactMailTemplates::kind('Edited subject',['X-Bilvask-Contact'=>'admin'])==='admin','WordPress normalized associative mail headers preserve contact identity');
+check(\Bilvask\Subscriptions\ContactMailTemplates::kind('Edited subject',serialize(['X-Bilvask-Contact'=>'customer']))==='customer','Stored normalized headers remain readable after subject edits');
 $unrelated=['subject'=>'Another mail','message'=>'Unchanged','headers'=>[]];
 check(\Bilvask\Subscriptions\ContactMailTemplates::apply($unrelated)===$unrelated,'Unrelated and subscription emails are not changed by contact template filter');
 $edited['subject']="Bad\nBcc: other@example.test";

@@ -25,7 +25,10 @@ final class ContactMailTemplates {
             $decoded=@unserialize($headers,['allowed_classes'=>false,'max_depth'=>8]);
             if (is_array($decoded)) $headers=array_filter($decoded,'is_string');
         }
-        $headers=is_array($headers)?implode("\n",$headers):(string)$headers;
+        if (is_array($headers)) {
+            $lines=[]; foreach ($headers as $key=>$value) if (is_string($value)) $lines[]=is_string($key)?$key.': '.$value:$value;
+            $headers=implode("\n",$lines);
+        } else $headers=(string)$headers;
         if (preg_match('/(?:^|\n)X-Bilvask-Contact:\s*(admin|customer)\s*(?:\r?\n|$)/i',$headers,$m)) return strtolower($m[1]);
         foreach (self::defaults() as $key=>$t) if ($subject===$t['subject']) return $key;
         return '';

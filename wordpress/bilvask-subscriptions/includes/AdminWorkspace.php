@@ -67,7 +67,7 @@ final class AdminWorkspace {
         foreach (self::records($this->e->store,'subscription') as $s) $this->subs[$s['id']]=$s;
         $views=['overview'=>'Yvirlit','subscriptions'=>'Hald & kundar','service'=>'Kundatænasta','orders'=>'Bíleggingar & gjøld','products'=>'Vørur & avsláttur','templates'=>'Teldupostboð & rás','mail'=>'Teldupostloggur','enquiries'=>'Fyrispurningar','activity'=>'Søgulisti','settings'=>'Uppseting'];
         $view=sanitize_key($_GET['view']??'overview'); if (!isset($views[$view])) $view='overview';
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.3"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.4"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
         foreach ($views as $key=>$label) echo '<a '.($view===$key?'aria-current="page"':'').' href="'.esc_url($this->url($key)).'">'.esc_html($label).'</a>';
         echo '</nav><p>WordPress · Admin / Editor</p></aside><main class="bv-main"><header class="bv-heading"><div><span class="bv-eyebrow">YVIRLIT & UMSITING</span><h1>'.esc_html($views[$view]).'</h1></div><a class="button" href="'.esc_url(home_url('/?bilvask-hald=1')).'" target="_blank" rel="noopener">Sí kundarás ↗</a></header><div class="bv-test">STAGING · QUICKPAY TEST — Verulig atgongd til vaskihøllina verður ikki stovnað.</div>';
         if ($notice) echo '<div role="status" class="bv-feedback">'.esc_html($notice).'</div>';
