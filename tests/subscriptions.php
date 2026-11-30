@@ -13,7 +13,7 @@ define('BILVASK_TEST_MERCHANT_ID','1234');
 $options=['bilvask_sub_test_email'=>'intended@example.test','bilvask_sub_admin'=>'intended@example.test'];
 $mails=[]; $requests=[]; $responses=[];
 class TestDB {
-    public string $prefix='wp_'; public int $insert_id=0; public array $rows=[]; public array $locks=[];
+    public string $prefix='wp_'; public int $insert_id=0; public array $rows=[]; public array $locks=[]; public array $contactRows=[]; public bool $contactTable=true;
     public function prepare(string $query,...$args): string {
         foreach ($args as $a) $query=preg_replace('/%[sd]/',is_int($a)?(string)$a:"'".str_replace("'","''",(string)$a)."'",$query,1);
         return $query;
@@ -24,6 +24,11 @@ class TestDB {
     }
     public function update($table,$data,$where) { if (!isset($this->rows[$where['id']])) return false; $this->rows[$where['id']]=array_merge($this->rows[$where['id']],$data); return 1; }
     public function get_results(string $query,$format): array {
+        if (str_contains($query,'FROM wp_wpml_mails')) {
+            preg_match('/mail_id>(\d+)/',$query,$m); $after=(int)($m[1]??0);
+            $rows=array_values(array_filter($this->contactRows,fn($r)=>$r['mail_id']>$after && in_array($r['subject'],[\Bilvask\Subscriptions\ContactMailLog::ADMIN_SUBJECT,\Bilvask\Subscriptions\ContactMailLog::CUSTOMER_SUBJECT],true)));
+            usort($rows,fn($a,$b)=>$a['mail_id']<=>$b['mail_id']); return array_slice($rows,0,250);
+        }
         $rows=array_values($this->rows);
         foreach (['id','kind','reference','owner'] as $field) if (preg_match('/\b'.$field.'=(?:\'(.*?)\'|(\d+))/',$query,$m)) $rows=array_values(array_filter($rows,fn($r)=>(string)$r[$field]===($m[1]!==''?$m[1]:$m[2])));
         if (preg_match('/\bid>(\d+)/',$query,$m)) $rows=array_values(array_filter($rows,fn($r)=>$r['id']>(int)$m[1]));
@@ -31,7 +36,9 @@ class TestDB {
         if (preg_match('/LIMIT (\d+)/',$query,$m)) $rows=array_slice($rows,0,(int)$m[1]); return $rows;
     }
     public function get_row($query,$format) { return $this->get_results($query,$format)[0]??null; }
+    public function esc_like($value) { return addcslashes($value,'_%'); }
     public function get_var($query) {
+        if (str_starts_with($query,'SHOW TABLES LIKE')) return $this->contactTable?'wp_wpml_mails':null;
         if (preg_match("/GET_LOCK\('([^']+)'/",$query,$m)) { if (isset($this->locks[$m[1]])) return 0; $this->locks[$m[1]]=true; return 1; }
         if (preg_match("/RELEASE_LOCK\('([^']+)'/",$query,$m)) { unset($this->locks[$m[1]]); return 1; } return null;
     }
@@ -57,6 +64,7 @@ function wp_remote_request($url,$args) { global $requests,$responses; $requests[
 function wp_remote_retrieve_response_code($r) { return $r['code']; }
 function wp_remote_retrieve_body($r) { return json_encode($r['body']); }
 function add_action(...$args) { $GLOBALS['test_actions'][$args[0]][]=$args[1]; }
+function wp_timezone() { return new DateTimeZone('Atlantic/Faroe'); }
 function plugins_url($path,$file='') { return home_url('/wp-content/plugins/bilvask-subscriptions/'.ltrim($path,'./')); }
 function add_shortcode(...$args) {}
 function esc_html($s) { return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8'); }
@@ -239,6 +247,7 @@ check(count($requests)===$before && $e->store->get($sx['id'])['state']==='suspen
 unset($GLOBALS['bv_test_now']);
 
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Front.php';
+require __DIR__.'/../wordpress/bilvask-subscriptions/includes/ContactMailLog.php';
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/AdminWorkspace.php';
 require __DIR__.'/../wordpress/bilvask-subscriptions/includes/Admin.php';
 $_COOKIE=[]; $_GET=['plan'=>'gull']; $_POST=['name'=>'Preserved','surname'=>'Customer','email'=>'intended@example.test','phone'=>'000000','plate'=>'TEST00','pin'=>'000123','eligible'=>1,'pin_saved'=>1,'terms'=>1];
@@ -287,6 +296,25 @@ $GLOBALS['test_caps']=['bilvask_subscriptions'=>true];
 check(str_contains($front->render(),'value="intended@example.test"'),'Authenticated staff test form reuses the approved recipient');
 $GLOBALS['test_caps']=[];
 check(!str_contains($front->render(),'value="intended@example.test"'),'Public signup never exposes the configured test mailbox');
+// Read-only unified mail projection, including historical contact records.
+$wpdb->contactRows=[
+    ['mail_id'=>18,'timestamp'=>'2026-11-30 17:09:30','receiver'=>'admin@example.test','subject'=>\Bilvask\Subscriptions\ContactMailLog::ADMIN_SUBJECT,'message'=>'<p>Contact test</p><script>alert(1)</script>','error'=>''],
+    ['mail_id'=>19,'timestamp'=>'2026-11-30 17:09:32','receiver'=>'intended@example.test','subject'=>\Bilvask\Subscriptions\ContactMailLog::CUSTOMER_SUBJECT,'message'=>'<p>Confirmation</p>','error'=>null],
+    ['mail_id'=>20,'timestamp'=>'2026-11-30 17:10:00','receiver'=>'intended@example.test','subject'=>\Bilvask\Subscriptions\ContactMailLog::CUSTOMER_SUBJECT,'message'=>'Failed attempt','error'=>'SMTP refused'],
+    ['mail_id'=>21,'timestamp'=>'2026-11-30 17:11:00','receiver'=>'other@example.test','subject'=>'Private unrelated mail','message'=>'Do not expose','error'=>''],
+];
+$beforeMails=count($mails); $beforeRecords=count($wpdb->rows);
+$contacts=\Bilvask\Subscriptions\ContactMailLog::records();
+check(count($contacts)===3,'Unified mail log reads both contact Admin and customer history and excludes unrelated mail');
+check($contacts[0]['state']==='transport_accepted' && $contacts[2]['state']==='failed','Contact mail states match WP Mail Logging success/error semantics');
+check(!str_contains($contacts[0]['data']['body'],'<script>'),'Contact preview strips active HTML before escaped rendering');
+check(count($mails)===$beforeMails && count($wpdb->rows)===$beforeRecords,'Reading historical mail does not send or persist another message');
+$merged=\Bilvask\Subscriptions\ContactMailLog::merge($e->store->list('mail'),$contacts);
+check(count(array_filter($merged,fn($m)=>($m['data']['source']??'')==='contact'))===3,'Merged log preserves independent contact identities without duplicating subscription messages');
+check(($merged[0]['data']['at']??0)>=(end($merged)['data']['at']??0),'Unified mail history sorts newest first');
+$wpdb->contactTable=false;
+check(\Bilvask\Subscriptions\ContactMailLog::records()===[],'Missing optional mail-log table leaves subscription history available');
+$wpdb->contactTable=true;
 // Operational workspace: preserve financial truth and prevent credential-link disclosure.
 
 $GLOBALS['test_caps']=['bilvask_subscriptions'=>true];

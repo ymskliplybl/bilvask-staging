@@ -2,18 +2,18 @@
 /**
  * Plugin Name: Bilvask Monthly Subscriptions (Staging Test)
  * Description: Monthly wash subscriptions, passwordless access and Quickpay test payments. Staging only.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.6
  * Requires PHP: 8.2
  */
 defined('ABSPATH') || exit;
-foreach (['Rules','Store','Gateway','MailTemplates','Engine','Front','AdminWorkspace','Admin'] as $class) require_once __DIR__.'/includes/'.$class.'.php';
+foreach (['Rules','Store','Gateway','MailTemplates','Engine','Front','ContactMailLog','AdminWorkspace','Admin'] as $class) require_once __DIR__.'/includes/'.$class.'.php';
 
 register_activation_hook(__FILE__,function() {
     if (!\Bilvask\Subscriptions\Gateway::staging()) wp_die('This development build may only be activated on the approved Simply staging hostname.');
     (new \Bilvask\Subscriptions\Store())->install();
     foreach (['administrator','editor'] as $role) { $r=get_role($role); if ($r) $r->add_cap('bilvask_subscriptions'); }
-    update_option('bilvask_sub_version','0.2.1',false);
+    update_option('bilvask_sub_version','0.2.2',false);
 });
 // No visitor-driven billing cron is installed. Use the documented server/CLI trigger.
 add_action('plugins_loaded',function() {

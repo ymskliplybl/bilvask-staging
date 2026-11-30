@@ -53,19 +53,21 @@ final class AdminWorkspace {
         $states=array_unique(array_column($records,'state')); sort($states);
         echo '<form class="bv-filters" method="get"><input type="hidden" name="page" value="bilvask-subscriptions"><input type="hidden" name="view" value="'.esc_attr($view).'"><label>Leita<input name="q" placeholder="'.esc_attr($placeholder).'" value="'.esc_attr($_GET['q']??'').'"></label><label>Støða<select name="status"><option value="">Allar støður</option>';
         foreach ($states as $state) echo '<option value="'.esc_attr($state).'" '.selected($_GET['status']??'',$state,false).'>'.esc_html($state).'</option>';
-        echo '</select></label><button class="button">Leita</button><a href="'.esc_url($this->url($view)).'">Nullstilla</a></form>';
+        echo '</select></label>';
+        if ($view==='mail') { echo '<label>Slag<select name="source">'; foreach ([''=>'Allir teldupostar','subscription'=>'Mánaðarhald','contact'=>'Kontaktfyrispurningar'] as $key=>$label) echo '<option value="'.esc_attr($key).'" '.selected($_GET['source']??'',$key,false).'>'.esc_html($label).'</option>'; echo '</select></label>'; }
+        echo '<button class="button">Leita</button><a href="'.esc_url($this->url($view)).'">Nullstilla</a></form>';
     }
     private function slice(array $records,string $view): array {
         $total=count($records); $pages=max(1,(int)ceil($total/25)); $page=min($pages,max(1,absint($_GET['pagenum']??1)));
         echo '<div class="bv-pagination"><span>'.$total.' úrslit · Síða '.$page.' av '.$pages.'</span>';
-        foreach ([$page-1=>'← Fyrra',$page+1=>'Næsta →'] as $n=>$label) if ($n>=1 && $n<=$pages) echo '<a class="button" href="'.esc_url($this->url($view,['q'=>sanitize_text_field($_GET['q']??''),'status'=>sanitize_key($_GET['status']??''),'pagenum'=>$n])).'">'.esc_html($label).'</a>';
+        foreach ([$page-1=>'← Fyrra',$page+1=>'Næsta →'] as $n=>$label) if ($n>=1 && $n<=$pages) echo '<a class="button" href="'.esc_url($this->url($view,['q'=>sanitize_text_field($_GET['q']??''),'status'=>sanitize_key($_GET['status']??''),'pagenum'=>$n,'source'=>sanitize_key($_GET['source']??'')])).'">'.esc_html($label).'</a>';
         echo '</div>'; return array_slice($records,($page-1)*25,25);
     }
     public function screen(string $notice): void {
         foreach (self::records($this->e->store,'subscription') as $s) $this->subs[$s['id']]=$s;
         $views=['overview'=>'Yvirlit','subscriptions'=>'Hald & kundar','service'=>'Kundatænasta','orders'=>'Bíleggingar & gjøld','products'=>'Vørur & avsláttur','templates'=>'Teldupostboð & rás','mail'=>'Teldupostloggur','enquiries'=>'Fyrispurningar','activity'=>'Søgulisti','settings'=>'Uppseting'];
         $view=sanitize_key($_GET['view']??'overview'); if (!isset($views[$view])) $view='overview';
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.1"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.2"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
         foreach ($views as $key=>$label) echo '<a '.($view===$key?'aria-current="page"':'').' href="'.esc_url($this->url($key)).'">'.esc_html($label).'</a>';
         echo '</nav><p>WordPress · Admin / Editor</p></aside><main class="bv-main"><header class="bv-heading"><div><span class="bv-eyebrow">YVIRLIT & UMSITING</span><h1>'.esc_html($views[$view]).'</h1></div><a class="button" href="'.esc_url(home_url('/?bilvask-hald=1')).'" target="_blank" rel="noopener">Sí kundarás ↗</a></header><div class="bv-test">STAGING · QUICKPAY TEST — Verulig atgongd til vaskihøllina verður ikki stovnað.</div>';
         if ($notice) echo '<div role="status" class="bv-feedback">'.esc_html($notice).'</div>';
@@ -115,10 +117,12 @@ final class AdminWorkspace {
         return $html?:'<p>Eingin gjaldsroynd skrásett.</p>';
     }
     private function mail(): void {
-        $all=self::records($this->e->store,'mail'); echo '<section class="bv-card"><p>Móttikið av postveitara er ikki váttan fyri levering í innbakka. Tryggar innritanarslóðir verða fjaldar.</p>';
+        $all=ContactMailLog::merge(self::records($this->e->store,'mail'),ContactMailLog::records()); echo '<section class="bv-card"><p>Móttikið av postveitara er ikki váttan fyri levering í innbakka. Tryggar innritanarslóðir verða fjaldar.</p>';
         $this->filters('mail',$all,'Móttakari, evni ella slag');
+        $source=sanitize_key($_GET['source']??'');
+        if (in_array($source,['contact','subscription'],true)) $all=array_values(array_filter($all,fn($m)=>$m['data']['source']===$source));
         $all=$this->filtered($all,fn($m)=>implode(' ',[$m['data']['to']??'',$m['data']['subject']??'',$m['data']['event']??'']));
-        foreach ($this->slice($all,'mail') as $m) { $d=$m['data']; echo '<article class="bv-mail"><div><h3>'.esc_html($d['subject']??$d['event']??'Teldupostur').'</h3><small>'.esc_html(($d['to']??'—').' · '.($d['event']??'—')).' · '.$this->link($m['owner']).'</small></div><span>'.esc_html($this->date((int)($d['at']??0))).'</span>'.$this->badge($m['state']).'<details><summary>Sí innihald</summary><pre>'.esc_html($d['body']??'Innihaldið varð ikki goymt í eldru útgávuni.').'</pre></details></article>'; }
+        foreach ($this->slice($all,'mail') as $m) { $d=$m['data']; echo '<article class="bv-mail"><div><h3>'.esc_html($d['subject']??$d['event']??'Teldupostur').'</h3><small>'.esc_html(($d['to']??'—').' · '.($d['event']??'—')).' · '.($d['source']==='contact'?'WP Mail Logging #'.(int)$m['id']:$this->link($m['owner'])).'</small></div><span>'.esc_html($this->date((int)($d['at']??0))).'</span>'.$this->badge($m['state']).'<details><summary>Sí innihald</summary><pre>'.esc_html($d['body']??'Innihaldið varð ikki goymt í eldru útgávuni.').'</pre></details></article>'; }
         echo '</section>';
     }
     private function templates(): void {
