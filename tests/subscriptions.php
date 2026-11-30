@@ -313,6 +313,7 @@ check(\Bilvask\Subscriptions\ContactMailTemplates::kind($changed['subject'],$cha
 check(\Bilvask\Subscriptions\ContactMailTemplates::kind($changed['subject'],serialize($changed['headers']))==='customer','Edited contact identity survives WP Mail Logging serialized headers');
 check(\Bilvask\Subscriptions\ContactMailTemplates::kind('Edited subject',['X-Bilvask-Contact'=>'admin'])==='admin','WordPress normalized associative mail headers preserve contact identity');
 check(\Bilvask\Subscriptions\ContactMailTemplates::kind('Edited subject',serialize(['X-Bilvask-Contact'=>'customer']))==='customer','Stored normalized headers remain readable after subject edits');
+check(\Bilvask\Subscriptions\ContactMailTemplates::kind('Edited subject','From: test@example.test,\\nX-Bilvask-Contact: customer')==='customer','WP Mail Logging literal newline header separators preserve contact identity');
 $unrelated=['subject'=>'Another mail','message'=>'Unchanged','headers'=>[]];
 check(\Bilvask\Subscriptions\ContactMailTemplates::apply($unrelated)===$unrelated,'Unrelated and subscription emails are not changed by contact template filter');
 $edited['subject']="Bad\nBcc: other@example.test";

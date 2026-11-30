@@ -14,7 +14,7 @@ final class ContactMailTemplates {
         if (!isset(self::defaults()[$key])) throw new \DomainException('Unknown contact template.');
         $t=[];
         foreach (['subject'=>200,'title'=>200,'intro'=>4000,'closing'=>2000] as $field=>$max) {
-            $value=trim(strip_tags((string)($input[$field]??'')));
+            $value=trim(strip_tags(str_replace(["\r\n","\r"],"\n",(string)($input[$field]??''))));
             if ($value==='' || strlen($value)>$max || (in_array($field,['subject','title'],true) && strpbrk($value,"\r\n")!==false)) throw new \DomainException('Fill every template field. Subject/title: max 200; introduction: 4000; closing: 2000 characters. No line breaks in subject/title.');
             $t[$field]=$value;
         }
@@ -29,6 +29,7 @@ final class ContactMailTemplates {
             $lines=[]; foreach ($headers as $key=>$value) if (is_string($value)) $lines[]=is_string($key)?$key.': '.$value:$value;
             $headers=implode("\n",$lines);
         } else $headers=(string)$headers;
+        $headers=str_replace('\\n',"\n",$headers);
         if (preg_match('/(?:^|\n)X-Bilvask-Contact:\s*(admin|customer)\s*(?:\r?\n|$)/i',$headers,$m)) return strtolower($m[1]);
         foreach (self::defaults() as $key=>$t) if ($subject===$t['subject']) return $key;
         return '';
