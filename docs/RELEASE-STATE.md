@@ -66,8 +66,13 @@ keys or add a simulation backdoor to the deployed payment callback.
 - PR #1 CI run 46437138100 passed for that code commit (PHP syntax, contracts, package).
 - Version 0.1.2 ZIP SHA256:
   17db262f5baa8f0e0ea73e1b323bfb1b7198bd7c75a0a8197d9a29f172e80e79.
-- Staging update attempted but file chooser operation timed out before Install Now was
-  submitted. Subsequent browser calls failed with Windows GetCursorPos / access denied.
-  Version 0.1.1 remains the last verified hosted version. Do not claim 0.1.2 deployed.
-- Resume the existing staging plugin installer once browser/desktop access returns;
-  verify chosen package and actual installed version before any retry.
+- Earlier upload attempt was blocked by a timed-out chooser and Windows access denial.
+  Resumed successfully on 30 November: WP installer showed 0.1.1 -> 0.1.2, replacement
+  completed and installed plugin list verified active Version 0.1.2.
+- Browser regression verified: rejected artificial recipient preserves names, plate,
+  six-digit code and all three confirmations; no customer record/email/payment created.
+- Updated Admin panel verified with checkout unchecked/disabled and empty test settings.
+  Manual empty scheduler task completed at 2026-11-30T14:59:19Z (15:59:19 Copenhagen).
+  This does not establish automatic hosting cron or a provider integration test.
+- Deployed ZIP SHA256 matches the recorded 0.1.2 artifact above, sourced from code
+  commit 30236f6. Production and the tested contact-mail flow remain untouched.
