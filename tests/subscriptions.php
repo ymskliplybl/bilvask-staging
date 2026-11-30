@@ -257,6 +257,16 @@ $front=new \Bilvask\Subscriptions\Front($e); $html=$front->render();
 check(str_contains($html,'value="Preserved"') && str_contains($html,'value="TEST00"'),'Validation redisplay preserves non-sensitive signup answers');
 check(str_contains($html,'value="000123"'),'Validation redisplay preserves the code the customer already saved');
 
+$_POST=[]; $_GET=[];
+$unpaidSub=sub($e,'verified',['paid_through'=>0,'quote'=>Rules::quote(44900,time())]);
+$_COOKIE['bvsub_session']=$e->token($unpaidSub['id'],'session');
+$unpaidHtml=$front->render();
+check(str_contains($unpaidHtml,'gjaldið manglar') && str_contains($unpaidHtml,'Haldið er ikki virkið enn.'),'Verified unpaid checkout explicitly explains payment and activation remain incomplete');
+check(str_contains($unpaidHtml,'Gjald og virkja test-haldið í Quickpay') && !str_contains($unpaidHtml,'name="bv_action" value="card"') && !str_contains($unpaidHtml,'name="bv_action" value="cancel"'),'Initial checkout offers payment without card replacement or cancellation controls');
+$unpaidSub['data']['quote']['expires']=time()-1; $e->store->save($unpaidSub); $unpaidHtml=$front->render();
+check(str_contains($unpaidHtml,'Dagfør prís og halt fram til gjald') && !str_contains($unpaidHtml,'name="bv_action" value="checkout"'),'Expired quote requires refresh and fresh amount acceptance before payment');
+$frontHandle=new ReflectionMethod($front,'handle');
+foreach (['card','cancel'] as $action) { $_POST=['bv_action'=>$action]; rejects(fn()=>$frontHandle->invoke($front),'Unpaid subscription cannot submit hidden customer action: '.$action); }
 $_POST=[]; $_GET=['payment'=>'return'];
 $returnSub=sub($e,'pending_auth');
 $_COOKIE['bvsub_session']=$e->token($returnSub['id'],'session');
@@ -265,6 +275,7 @@ check(str_contains($front->render(),'data-payment-result="pending"'),'Payment re
 $returnSub['state']='active'; $returnSub['data']['paid_through']=time()+3600;
 $e->store->save($returnSub);
 check(str_contains($front->render(),'data-payment-result="paid"'),'Same browser session sees verified paid state after asynchronous capture');
+check(str_contains($front->render(),'name="bv_action" value="card"') && str_contains($front->render(),'name="bv_action" value="cancel"'),'Activated subscription retains card replacement and cancellation controls');
 check($e->authorize($returnSub['id'])===home_url('/?bilvask-hald=1&payment=return'),'Repeated checkout on paid subscription returns confirmation without another charge');
 $returnSub['data']['paid_through']=time()-1; $e->store->save($returnSub);
 check(!str_contains($front->render(),'data-payment-result="paid"'),'Expired coverage cannot display a current payment success');

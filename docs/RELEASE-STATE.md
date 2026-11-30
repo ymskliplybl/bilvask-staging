@@ -238,3 +238,14 @@ Staging WP Admin replacement visibly succeeded, 0.2.8 → 0.2.9. ZIP SHA256 9f33
 Installed staging-only plugin through WP Admin ZIP replacement; package SHA256 4ef4879030539f402bfe0a08342253a95ac089eb6dab79039fcce9ab23a98508. Prior 0.2.9 ZIP retained; no database migration. Admin/Editor nonce-protected per-subscription resend for unverified subscriptions only, approved test-recipient enforcement and rate limit of three per hour. Generates a new secure verification link without creating a signup, activating entitlement, requesting payment or emailing other subscriptions. Existing links remain subject to normal expiry/single-use rules.
 
 User explicitly requested QPTEST28 resend to info@mediatron.dk. Clicked once for #53. Email log increased from 17 to 18 entries; verify:e4d279cd9417e357 recorded transport_accepted at 30 November 22:52 Atlantic/Faroe (23:52 Europe/Copenhagen). Logged redacted body confirms Gull / QPTEST28 and pending-payment instructions. Improved HTML layout used by send path; actual inbox rendering/delivery awaits user confirmation. 134 simulated assertions passed. No provider request, payment or production/Starvsportal2 change.
+
+
+## 0.2.11 — verified/unpaid checkout clarity (2026-12-01)
+
+Installed staging-only through WP Admin ZIP replacement, visibly 0.2.10 → 0.2.11. Package SHA256 9b2be36bb4b03b87e50fbd58c49c1b6b03cec9a98e6d7224f58a8e2bbedcd293. Prior ZIP retained for code rollback; no database migration.
+
+Verified/pending initial checkout now explicitly states email verification succeeded but payment and activation remain incomplete. Valid quotes offer “Gjald og virkja test-haldið í Quickpay”; expired quotes suppress obsolete amount/date details and require “Dagfør prís og halt fram til gjald” before accepting a new quote. Customer card replacement/cancellation/PIN-management controls appear only after a captured paid period exists; previously activated subscribers retain recovery and cancellation options when suspended/payment_issue. Forged initial card/cancel POSTs are rejected. No authorization/capture logic or emails changed.
+
+140 simulated PHP assertions and existing JS payment-return checks pass, including initial/active controls, expired quote and hidden-action guards. Staging anonymous customer route loads; Admin #53 still verified/not_due with no payment. Actual QPTEST28 authenticated UI screenshot remains unverified because customer session is in external browser; Chrome automation inventory mismatch remains unresolved. No test charge submitted. Production and Starvsportal2 unchanged.
+
+Tron approved the received 0.2.9 HTML verification email design: preserve its typography, spacing, green header, clear button and contact/footer structure as the subscription email standard.

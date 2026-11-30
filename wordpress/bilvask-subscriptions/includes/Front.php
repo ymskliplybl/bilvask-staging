@@ -66,13 +66,16 @@ final class Front {
         $s=$this->e->current(); if (!$s) throw new \RuntimeException('Bið um eina nýggja trygga slóð.');
         $this->e->rate('actions:'.$s['id'],40);
         switch ($action) {
-            case 'cancel': $this->e->cancel($s['id']); $this->notice='Uppsøgnin er móttikin. Kanna tín teldupost.'; break;
+            case 'cancel':
+                if (empty($s['data']['paid_through'])) throw new \DomainException('Haldið er ikki virkið enn. Einki virkið hald er at siga upp.');
+                $this->e->cancel($s['id']); $this->notice='Uppsøgnin er móttikin. Kanna tín teldupost.'; break;
             case 'requote': $this->e->requote($s['id']); $this->notice='Prísdømið er dagført. Kanna upphædd og dagfestingar áðrenn tú heldur fram.'; break;
             case 'checkout':
                 if (empty($_POST['accept_quote'])) throw new \DomainException('Vátta upphædd, dagfestingar og treytir.');
                 if (!get_option('bilvask_sub_checkout_enabled')) throw new \RuntimeException('Test-gjald er ikki sett upp enn.');
                 $url=$this->e->authorize($s['id']); wp_redirect($url,303); exit;
             case 'card':
+                if (empty($s['data']['paid_through'])) throw new \DomainException('Gjaldið fyrsta gjaldið við gjaldsknappinum fyri at virkja haldið.');
                 if (!get_option('bilvask_sub_checkout_enabled')) throw new \RuntimeException('Test-gjald er ikki sett upp enn.');
                 $url=$this->e->authorize($s['id'],true); wp_redirect($url,303); exit;
             case 'recover':
@@ -139,6 +142,7 @@ final class Front {
         if ($s) { $d=$s['data']; ?>
             <h2><?php echo esc_html($d['product']['name'].' · '.$d['plate']); ?></h2>
             <?php if (($_GET['payment']??'')==='return' || in_array($s['state'],['active','cancellation_scheduled'],true)) echo $this->paymentResult($s); ?>
+            <?php if (in_array($s['state'],['verified','pending_auth'],true) && !$d['paid_through']) echo '<div class="bv-result" role="status"><h2>Telduposturin er váttaður — gjaldið manglar</h2><p><strong>Haldið er ikki virkið enn.</strong> Halt fram til Quickpay og gjald fyrsta gjaldið. Vit vátta haldið og senda tær eina gjaldsváttan, tá gjaldið er móttikið.</p></div>'; ?>
             <p>Støða: <strong><?php echo esc_html($this->status($s['state'])); ?></strong></p>
             <?php if ($d['end']) echo '<p>Seinasti dagur: '.esc_html(Rules::local($d['end']-1)->format('d-m-Y')).'</p>';
             if ($d['paid_through']) echo '<p>Goldið til: '.esc_html(Rules::local($d['paid_through']-1)->format('d-m-Y')).'</p>';
@@ -151,15 +155,20 @@ final class Front {
             }
             if (!empty($d['review'])) echo '<p>Kundatænastan má kanna gjald og haldstíð, áðrenn haldið kann byrja aftur.</p>';
             if (in_array($s['state'],['verified','pending_auth'],true) && !$d['paid_through']) {
-                $q=$d['quote']; echo '<div class="bv-quote"><h3>Fyrsta gjaldið</h3><strong>'.esc_html(number_format($q['amount']/100,2,',','.')).' kr.</strong><p>Frá '.esc_html(Rules::local($q['coverage_start'])->format('d-m-Y')).' til '.esc_html(Rules::local($q['end']-1)->format('d-m-Y')).' · við 25% MVG</p><p>Næsta vanliga mánaðargjald: '.esc_html(number_format($d['base']/100,2,',','.')).' kr. tann '.esc_html(Rules::local($q['end'])->format('d-m-Y')).'. Uppsøgn: verandi mánaður + næsti mánaður.</p></div>';
-                if ($q['expires']<=time()) echo $this->form('requote','Sí dagførdan prís');
-                else echo $this->form('checkout','Halt fram til Quickpay TEST','<label class="bv-check"><input type="checkbox" name="accept_quote" required> Eg góðkenni upphædd, haldstíð og test-treytir.</label>');
+                $q=$d['quote'];
+                if ($q['expires']<=time()) {
+                    echo '<p>Prísdømið er útgingið. Dagfør prísin og kannað upphædd og tíðarskeið, áðrenn tú góðkennir gjaldið. Einki gjald verður tikið við at dagføra prísin.</p>';
+                    echo $this->form('requote','Dagfør prís og halt fram til gjald');
+                } else {
+                echo '<div class="bv-quote"><h3>Fyrsta gjaldið</h3><strong>'.esc_html(number_format($q['amount']/100,2,',','.')).' kr.</strong><p>Frá '.esc_html(Rules::local($q['coverage_start'])->format('d-m-Y')).' til '.esc_html(Rules::local($q['end']-1)->format('d-m-Y')).' · við 25% MVG</p><p>Næsta vanliga mánaðargjald: '.esc_html(number_format($d['base']/100,2,',','.')).' kr. tann '.esc_html(Rules::local($q['end'])->format('d-m-Y')).'. Uppsøgn: verandi mánaður + næsti mánaður.</p></div>';
+                echo $this->form('checkout','Gjald og virkja test-haldið í Quickpay','<label class="bv-check"><input type="checkbox" name="accept_quote" required> Eg góðkenni upphædd, haldstíð og test-treytir.</label>');
+            }
             }
             foreach ($this->e->store->list('order',$s['id']) as $o) {
                 echo '<p>Bílegging '.(int)$o['id'].' · '.esc_html($o['data']['key']).' · '.esc_html(number_format($o['data']['amount']/100,2,',','.')).' kr. · '.esc_html($o['state']==='paid'?'Goldið':$o['state']).'</p>';
                 if ($o['state']!=='paid' && $o['data']['end']>time()) echo $this->form('recover','Gjald útistandandi test-gjald','<label class="bv-check"><input type="checkbox" required name="confirm_amount" value="'.(int)$o['data']['amount'].'"> Eg góðkenni hetta gjaldið.</label>');
             }
-            if (!in_array($s['state'],['unverified','ended'],true)) {
+            if ($d['paid_through'] && !in_array($s['state'],['unverified','ended'],true)) {
                 echo $this->form('card','Dagfør gjaldskort í Quickpay TEST');
                 if (!$d['end']) echo $this->form('cancel','Vátta uppsøgn','<p>Um tú sigur upp í dag, endar haldið '.esc_html(Rules::local(Rules::cancellationEnd(time())-1)->format('d-m-Y')).'.</p>');
                 echo '<details><summary>Dagfør seks-siffraðu eyðmerkingarkotuna</summary>'.$this->form('reset_pin','Goym nýggja kotu','<label>Nýggj kota<input name="new_pin" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" required></label>').'</details>';
@@ -189,6 +198,6 @@ final class Front {
         <?php return ob_get_clean();
     }
     private function status(string $state): string {
-        return ['active'=>'Virkið','cancellation_scheduled'=>'Uppsøgn skrásett','suspended'=>'Steðgað','ended'=>'Endað','payment_issue'=>'Gjaldstrupulleiki','pending_auth'=>'Bíðar eftir gjaldi','verified'=>'Teldupostur váttaður','unverified'=>'Vátta teldupost'][$state]??$state;
+        return ['active'=>'Virkið','cancellation_scheduled'=>'Uppsøgn skrásett','suspended'=>'Steðgað','ended'=>'Endað','payment_issue'=>'Gjaldstrupulleiki','pending_auth'=>'Bíðar eftir gjaldi','verified'=>'Teldupostur váttaður · ikki goldið','unverified'=>'Vátta teldupost'][$state]??$state;
     }
 }
