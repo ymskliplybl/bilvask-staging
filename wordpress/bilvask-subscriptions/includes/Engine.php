@@ -90,6 +90,18 @@ final class Engine {
         $this->email($s['id'],'verify','Vátta tín teldupost',"TEST\nVátta teldupostin og halt fram við tekningini:\n$link\nSlóðin er galdandi í í mesta lagi 24 tímar.");
         $this->store->audit('signup_created',$s['id']); return $s;
     }
+    public function resendVerification(int $id): void {
+        if (!Gateway::staging()) throw new \DomainException('Staging only.');
+        $this->store->locked('sub:'.$id,function() use($id) {
+            $s=$this->store->get($id);
+            if (!$s || $s['kind']!=='subscription' || $s['state']!=='unverified') throw new \DomainException('Only unverified subscriptions can receive verification mail.');
+            if (strtolower($s['data']['email'])!==strtolower(get_option('bilvask_sub_test_email',''))) throw new \DomainException('Recipient is not the approved test mailbox.');
+            $this->rate('resend_verify:'.$id,3);
+            $link=home_url('/?bilvask-hald=1&verify='.$this->token($id,'verify'));
+            $this->email($id,'verify:'.bin2hex(random_bytes(8)),'Vátta tín teldupost',"Vaskipakki: ".$s['data']['product']['name']."\nNummarpláta: ".$s['data']['plate']."\n\nVátta teldupostin og halt fram við tekningini:\n$link\n\nSlóðin er galdandi í í mesta lagi 24 tímar. Einki gjald er tikið enn.");
+            $this->store->audit('verification_resent',$id);
+        });
+    }
     public function authorize(int $id,bool $replace=false): string {
         return $this->store->locked('sub:'.$id,function() use($id,$replace) {
             $s=$this->store->get($id); $d=&$s['data'];

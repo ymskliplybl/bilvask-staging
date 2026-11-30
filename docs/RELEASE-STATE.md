@@ -231,3 +231,10 @@ Staging WP Admin replacement visibly succeeded, 0.2.8 → 0.2.9. ZIP SHA256 9f33
 - Receipt no longer appends unfinished internal Markdown terms; includes cancellation summary and staging Sølutreytir link. Customer template wording remains editable; essential facts/links preserved. HTML and text previews available in Admin, with sandboxed HTML preview.
 - 131 simulated assertions and existing JS payment-return checks pass. Browser observed new Admin guidance and formatted verification-email preview, including narrow/mobile viewport. Actual inbox rendering and multipart delivery remain unverified; no new email was sent in this presentation update.
 - QPTEST28 #53 remains unverified. Previously logged verification email accepted at 30 November 22:05 Atlantic/Faroe (23:05 Europe/Copenhagen); transport acceptance is not inbox delivery. Fresh checkout payment test remains pending. Production and Starvsportal2 source/configuration untouched.
+
+
+## 0.2.10 — targeted verification resend (2026-11-30)
+
+Installed staging-only plugin through WP Admin ZIP replacement; package SHA256 4ef4879030539f402bfe0a08342253a95ac089eb6dab79039fcce9ab23a98508. Prior 0.2.9 ZIP retained; no database migration. Admin/Editor nonce-protected per-subscription resend for unverified subscriptions only, approved test-recipient enforcement and rate limit of three per hour. Generates a new secure verification link without creating a signup, activating entitlement, requesting payment or emailing other subscriptions. Existing links remain subject to normal expiry/single-use rules.
+
+User explicitly requested QPTEST28 resend to info@mediatron.dk. Clicked once for #53. Email log increased from 17 to 18 entries; verify:e4d279cd9417e357 recorded transport_accepted at 30 November 22:52 Atlantic/Faroe (23:52 Europe/Copenhagen). Logged redacted body confirms Gull / QPTEST28 and pending-payment instructions. Improved HTML layout used by send path; actual inbox rendering/delivery awaits user confirmation. 134 simulated assertions passed. No provider request, payment or production/Starvsportal2 change.

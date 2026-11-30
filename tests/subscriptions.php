@@ -413,6 +413,11 @@ foreach (['overview','subscriptions','service','orders','products','templates','
 
 $_GET=[]; $_POST=[];
 
+$resendSub=sub($e,'unverified'); $beforeMail=count($mails); $beforeRequests=count($requests);
+$e->resendVerification($resendSub['id']);
+check(count($mails)===$beforeMail+1 && str_contains($mails[array_key_last($mails)]['body'],'Vátta teldupost og halt fram'),'Targeted verification resend sends one formatted email');
+check($e->store->get($resendSub['id'])['state']==='unverified' && count($requests)===$beforeRequests,'Verification resend never activates or requests a payment');
+try { $e->resendVerification($returnSub['id']); check(false,'Reject resend for verified subscription'); } catch (DomainException $ex) { check(true,'Reject resend for verified subscription'); }
 $layout=\Bilvask\Subscriptions\MailTemplates::html('verify','Vátta <script>','Hey Anna'."\n\n".'Slóð: '.home_url('/?bilvask-hald=1&verify=SECRET')."\n\n".'<img src=x onerror=alert(1)>');
 check(str_contains($layout,'max-width:600px') && str_contains($layout,'font:400 16px/1.65 Arial'),'Subscription email uses a responsive branded layout and readable typography');
 check(!str_contains($layout,'<script>') && !str_contains($layout,'<img src=x'),'Email layout escapes customer and edited template content');

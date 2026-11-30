@@ -109,6 +109,7 @@ final class Admin {
         if ($action==='run') { $this->e->tick(); return; }
         $id=absint($_POST['subscription']??0); $s=$this->e->store->get($id);
         if (!$s || $s['kind']!=='subscription') throw new \DomainException('Subscription not found.');
+        if ($action==='resend_verify') { $this->e->resendVerification($id); $this->notice='Verification email processed. Check the email log for delivery status.'; return; }
         if ($action==='cancel') { $this->e->cancel($id); return; }
         if ($action==='pin_check') {
             $this->e->rate('pin:'.$id.':'.get_current_user_id(),10);
@@ -172,6 +173,7 @@ final class Admin {
             foreach (['paid_through','next_due','end'] as $field) if ($d[$field]) echo '<p>'.esc_html($field.': '.Rules::local($d[$field])->format('Y-m-d H:i T')).'</p>';
             if (!empty($d['review'])) echo '<p><strong>Review:</strong> '.esc_html($d['review']).'</p>';
             if ($s['state']==='suspended') echo '<p><strong>New monthly billing paused; existing debt retained. No back-billing.</strong></p>';
+            if ($s['state']==='unverified') $this->form('resend_verify','Send váttanarteldupost aftur',$hidden);
             $this->form('pin_check','Check identification PIN',$hidden.$this->input('pin','','password'));
             if ($d['handover']==='pending_customer_service') $this->form('handover','Record chip-key handover completed',$hidden.'Non-secret key reference '.$this->input('key_reference',''));
             if (in_array($d['key_action'],['disable_pending','enable_pending'],true)) $this->form('key_done','Confirm manual '.$d['key_action'].' completed',$hidden);
