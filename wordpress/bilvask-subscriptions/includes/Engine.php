@@ -90,6 +90,7 @@ final class Engine {
     public function authorize(int $id,bool $replace=false): string {
         return $this->store->locked('sub:'.$id,function() use($id,$replace) {
             $s=$this->store->get($id); $d=&$s['data'];
+            if (!$replace && in_array($s['state'],['active','cancellation_scheduled'],true) && $d['paid_through']>time()) return home_url('/?bilvask-hald=1&payment=return');
             if (!$replace && !in_array($s['state'],['verified','pending_auth'],true)) throw new \DomainException('Tekningin kann ikki gjaldast í hesi støðu.');
             if (!$replace && $d['quote']['expires']<=time()) throw new \DomainException('Prísdømið er útgingið. Vátta dagførdan prís fyrst.');
             if (!empty($d['end']) && $d['end']<=time()) throw new \DomainException('Haldið er endað.');

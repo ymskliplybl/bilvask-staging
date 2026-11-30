@@ -4,6 +4,7 @@ namespace Bilvask\Subscriptions;
 final class Front {
     private Engine $e;
     private string $notice='';
+    private bool $signupSent=false;
     public function __construct(Engine $engine) {
         $this->e=$engine;
         add_action('template_redirect',[$this,'route'],-100);
@@ -34,13 +35,13 @@ final class Front {
         status_header(200);
         echo '<!doctype html><html lang="fo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mánaðarhald · Bilvask.fo staging</title>';
         // Private token pages must not run third-party analytics injected by wp_head/footer.
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.1.2"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.7" defer></script></body></html>'; exit;
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.2.8"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.8" defer></script></body></html>'; exit;
     }
     private function handle(): void {
         if (!Gateway::staging()) throw new \RuntimeException('Staging only.');
         $action=sanitize_key($_POST['bv_action']??'');
         if ($action==='signup') {
-            $this->e->signup(wp_unslash($_POST)); $this->notice='Kanna tín teldupost og vátta slóðina fyri at halda fram.'; return;
+            $this->e->signup(wp_unslash($_POST)); $this->signupSent=true; $this->notice=''; return;
         }
         if (in_array($action,['verify','access'],true)) {
             $id=$this->e->consume((string)($_POST['link_token']??''),$action);
@@ -100,7 +101,7 @@ final class Front {
         $state='pending';
         $message='Vit bíða eftir gjaldsváttan frá Quickpay. Støðan verður dagførd sjálvvirkandi. Byrja ikki gjaldið av nýggjum, meðan vit kanna støðuna.';
         if (in_array($s['state'],['active','cancellation_scheduled'],true) && $d['paid_through']>time()) {
-            $state='paid'; $message='Gjaldið fyri haldstíðarskeiðið er váttað. Títt hald er virkið.';
+            $state='paid'; $message='Gjaldið er móttikið og títt vaskihald er virkið. Tú skalt ikki gjalda aftur.';
         } elseif (!empty($d['review']) || $s['state']==='ended') {
             $state='review'; $message='Kundatænastan skal kanna gjaldið og haldið. Send ikki gjaldið aftur.';
         } else {
@@ -115,15 +116,19 @@ final class Front {
                 $state='quote_expired'; $message='Prísdømið er útgingið. Dagfør prísdømið niðanfyri og góðkenn tað, áðrenn tú heldur fram. Eingin nýggj gjaldsroynd verður gjørd við at kanna støðuna.';
             }
         }
-        return '<div id="bv-payment-result" data-payment-result="'.esc_attr($state).'" role="status" aria-live="polite"><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return')).'">Dagfør gjaldsstøðuna</a></p></div>';
+        return '<div id="bv-payment-result" data-payment-result="'.esc_attr($state).'" class="bv-result" role="status" aria-live="polite"><h2>'.($state==='paid'?'Títt vaskihald er virkið':'Gjaldsstøða').'</h2><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return')).'">Dagfør gjaldsstøðuna</a></p></div>';
     }
     public function render(): string {
         if (!Gateway::staging()) return '';
         ob_start(); ?>
-        <section class="bv-sub"><p class="eyebrow">MÁNAÐARHALD · TEST</p><h1>Vel títt vaskihald</h1>
+        <section class="bv-sub"><p class="eyebrow">MÁNAÐARHALD · TEST</p><h1>Títt vaskihald</h1>
         <p class="bv-test-note">Hetta er ein staging-test. Eingin verulig bílegging ella atgongd til vaskihøllina verður stovnað.</p>
         <p><a href="<?php echo esc_url(home_url('/solutreytir/')); ?>" target="_blank" rel="noopener noreferrer">Sølutreytir <span aria-label="letur upp í nýggjum vindeyga">↗</span></a></p>
         <?php if ($this->notice) echo '<p class="bv-notice" role="status">'.esc_html($this->notice).'</p>';
+        if ($this->signupSent) {
+            echo '<div class="bv-result" role="status"><h2>Kanna tín teldupost</h2><p>Vit hava sent tær eina váttanarslóð. Opna teldupostin og trýst á slóðina fyri at halda fram til gjald.</p><p><strong>Tekningin er ikki liðug enn. Einki gjald er tikið, og haldið er ikki virkið.</strong></p><p>Kanna eisini óynsktan teldupost. Hevur tú tørv á hjálp, ring +298 716060.</p></div></section>';
+            return ob_get_clean();
+        }
         foreach (['verify','access'] as $purpose) if (isset($_GET[$purpose])) {
             $raw=(string)$_GET[$purpose];
             if (!preg_match('/^[a-f0-9]{64}$/D',$raw)) { echo '<p>Ógild slóð.</p>'; continue; }
@@ -133,11 +138,11 @@ final class Front {
         $s=$this->e->current();
         if ($s) { $d=$s['data']; ?>
             <h2><?php echo esc_html($d['product']['name'].' · '.$d['plate']); ?></h2>
-            <?php if (($_GET['payment']??'')==='return') echo $this->paymentResult($s); ?>
+            <?php if (($_GET['payment']??'')==='return' || in_array($s['state'],['active','cancellation_scheduled'],true)) echo $this->paymentResult($s); ?>
             <p>Støða: <strong><?php echo esc_html($this->status($s['state'])); ?></strong></p>
             <?php if ($d['end']) echo '<p>Seinasti dagur: '.esc_html(Rules::local($d['end']-1)->format('d-m-Y')).'</p>';
             if ($d['paid_through']) echo '<p>Goldið til: '.esc_html(Rules::local($d['paid_through']-1)->format('d-m-Y')).'</p>';
-            if ($d['handover']==='pending_customer_service') echo '<p>Pending Customer Service — Tú kanst heinta tín talgilduga lykil í móttøkuni í Vaskihøllini. Minst til at goyma teldupostin við innritan, og tínari 6-tals kotu</p>';
+            if ($d['handover']==='pending_customer_service') echo '<p>Næsta stig: Heinta tín lykil — Tú kanst heinta tín talgilduga lykil í móttøkuni í Vaskihøllini. Minst til at goyma teldupostin við innritan, og tínari 6-tals kotu</p>';
             if ($s['state']==='suspended') echo '<p>Skuldin stendur við. Nýggj mánaðargjøld eru steðgað. Kundatænastan avgreiðir lykilin manuelt.</p>';
             if ($s['state']==='suspended' && !empty($d['restart_offer']) && $d['restart_offer']['expires']>time()) {
                 $offer=$d['restart_offer'];
@@ -151,7 +156,7 @@ final class Front {
                 else echo $this->form('checkout','Halt fram til Quickpay TEST','<label class="bv-check"><input type="checkbox" name="accept_quote" required> Eg góðkenni upphædd, haldstíð og test-treytir.</label>');
             }
             foreach ($this->e->store->list('order',$s['id']) as $o) {
-                echo '<p>Bílegging '.(int)$o['id'].' · '.esc_html($o['data']['key']).' · '.esc_html(number_format($o['data']['amount']/100,2,',','.')).' kr. · '.esc_html($o['state']).'</p>';
+                echo '<p>Bílegging '.(int)$o['id'].' · '.esc_html($o['data']['key']).' · '.esc_html(number_format($o['data']['amount']/100,2,',','.')).' kr. · '.esc_html($o['state']==='paid'?'Goldið':$o['state']).'</p>';
                 if ($o['state']!=='paid' && $o['data']['end']>time()) echo $this->form('recover','Gjald útistandandi test-gjald','<label class="bv-check"><input type="checkbox" required name="confirm_amount" value="'.(int)$o['data']['amount'].'"> Eg góðkenni hetta gjaldið.</label>');
             }
             if (!in_array($s['state'],['unverified','ended'],true)) {

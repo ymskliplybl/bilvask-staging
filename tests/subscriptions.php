@@ -264,6 +264,7 @@ check(str_contains($front->render(),'data-payment-result="pending"'),'Payment re
 $returnSub['state']='active'; $returnSub['data']['paid_through']=time()+3600;
 $e->store->save($returnSub);
 check(str_contains($front->render(),'data-payment-result="paid"'),'Same browser session sees verified paid state after asynchronous capture');
+check($e->authorize($returnSub['id'])===home_url('/?bilvask-hald=1&payment=return'),'Repeated checkout on paid subscription returns confirmation without another charge');
 $returnSub['data']['paid_through']=time()-1; $e->store->save($returnSub);
 check(!str_contains($front->render(),'data-payment-result="paid"'),'Expired coverage cannot display a current payment success');
 $returnSub['state']='pending_auth'; $returnSub['data']['review']='late capture'; $e->store->save($returnSub);

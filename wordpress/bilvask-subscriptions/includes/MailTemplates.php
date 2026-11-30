@@ -18,7 +18,23 @@ final class MailTemplates {
         ];
     }
     public static function get(string $key): array {
-        return get_option('bilvask_sub_templates',[])[$key]??['subject'=>'{{subject}}','body'=>'{{message}}'];
+        $saved=get_option('bilvask_sub_templates',[])[$key]??null;
+        if ($saved && $saved!==['subject'=>'{{subject}}','body'=>'{{message}}']) return $saved;
+        $copy=[
+            'verify'=>['Vátta tín teldupost · Bilvask.fo','Hey {{customer}},\n\nTakk fyri tína tekning. Vátta tín teldupost við slóðini niðanfyri og halt síðani fram til gjald. Haldið verður virkið, tá gjaldið er váttað.'],
+            'access'=>['Umsit títt vaskihald · Bilvask.fo','Hey {{customer}},\n\nHer er tín trygga slóð til at síggja og umsita vaskihaldið.'],
+            'receipt'=>['Gjaldið er móttikið · {{product}}','Hey {{customer}},\n\nGjaldið er váttað. Sí tíðarskeið, gjaldsupplýsingar og næstu stig niðanfyri. Tú skalt ikki gjalda aftur fyri sama tíðarskeið.'],
+            'handover'=>['Lykil at avgreiða · {{plate}}','Ein kundi hevur goldið fyrsta gjaldið. Avgreið lykilin og skráset handanina í kundatænastuni.'],
+            'failure'=>['Kanna gjaldið fyri títt vaskihald','Hey {{customer}},\n\nVit hava ikki fingið gjaldið váttað. Sí orsøk, freist og næsta stig niðanfyri.'],
+            'card'=>['Gjaldskortið er dagført','Hey {{customer}},\n\nNýggja gjaldsheimildin er váttað.'],
+            'cancellation'=>['Uppsøgnin er móttikin','Hey {{customer}},\n\nVit hava skrásett tína uppsøgn. Sí seinasta haldsdag niðanfyri.'],
+            'suspend'=>['Títt vaskihald er steðgað','Hey {{customer}},\n\nGjaldið er ikki váttað innan freistina. Set teg í samband við kundatænastuna um at byrja aftur.'],
+            'ended'=>['Títt vaskihald er endað','Hey {{customer}},\n\nTítt vaskihald er nú endað. Takk fyri hesa ferð.'],
+            'price'=>['Fráboðan um prísbroyting','Hey {{customer}},\n\nLes nýggja prísin, gildisdagin og møguleikan at siga upp niðanfyri.'],
+            'restart'=>['Byrja títt vaskihald aftur','Hey {{customer}},\n\nKundatænastan hevur fyrireikað eitt uppskot. Kanna upphædd og tíðarskeið, áðrenn tú góðkennir.'],
+        ];
+        [$subject,$intro]=$copy[$key]??['{{subject}}',''];
+        return ['subject'=>$subject,'body'=>str_replace('\\n',"\n",$intro)."\n\n{{message}}\n\nVinarliga\nBilvask.fo · +298 716060"];
     }
     public static function save(string $key,string $subject,string $body): void {
         if (!isset(self::catalogue()[$key])) throw new \DomainException('Unknown email template.');
