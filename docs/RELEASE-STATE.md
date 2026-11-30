@@ -1,5 +1,38 @@
 # Subscription staging state — 30 November 2026
 
+## Resume here — current checkpoint, 30 November 2026
+
+This section is the current summary; later sections retain historical evidence.
+Payment testing is waiting for the dedicated Bilvask accounts. No further provider
+requests, emails, configuration changes or production work were performed to save
+this checkpoint.
+
+### Staging status
+
+- Site: https://staging1795180219.bilvask.fo/ ; checkout: /?bilvask-hald=1 ; terms: /solutreytir/ (WordPress page 98).
+- Repository: ymskliplybl/bilvask-staging, checkout staging-development, branch codex/monthly-subscriptions, open draft PR #1. Latest application/source commit d93e6affb8ffe3e4f17f3e3f3dcf9ce55f585067 is pushed and plugin 0.2.6 is installed on staging. This documentation checkpoint does not change deployed code.
+- Admin workspace has subscription/customer/order/payment views, editable products/discounts, Customer Service tasks, contact submissions, unified email log and editable subscription/contact templates. Existing contact defaults and mail flow remain unchanged.
+- Sales terms include the confirmed company details and contractual 14-day unused-subscription withdrawal policy. Footer and checkout link the terms; desktop/mobile navigation nests Dátuvernd and Sølutreytir under Samband. Desktop submenu, mobile hierarchy/link destination, footer and checkout link were checked.
+- Current local verification: 120 simulated assertions, changed PHP lint, JavaScript syntax and package boundary passed. These do not prove provider settlement, MySQL concurrency or inbox delivery. New commit CI was not verified: workflow-run lookup returned no runs; earlier CI evidence appears below.
+- Previous provider evidence: Tron reports card submission/subscription model working. The last agent-run alternative-account attempt reached Quickpay but stopped at no available payment method. Read-only inspection found Clearhaus subscriptions disabled on that alternative account. Do not treat either result as verification of the new dedicated accounts.
+- No production release is authorized. Do not copy the staging database over production or change Starvsportal2. Background email queue remains deferred.
+
+### When the new Quickpay and Clearhaus accounts are ready
+
+1. In protected staging WP Admin, save the matching Quickpay merchant ID, API key and account private key. Never put secrets in this document, repository or chat. Confirm Quickpay/Clearhaus card acquiring and recurring/subscription support are enabled for that merchant and test transactions are allowed. Keep this plugin in test mode and both intended test/Admin notification recipients at info@mediatron.dk unless Tron changes them.
+2. Start a fresh artificial subscription and new Quickpay authorization under the new merchant. Do not reuse authorization/payment IDs from Bilvask's earlier or Starvsportal2 merchant. Verify email arrival and email verification, hosted test-card window and return route, signed callback/reconciliation, successful capture and accurate prorated amount/MVG.
+3. Confirm capture alone activates entitlement and marks the order paid, while the initial chip-key handover is separately Pending Customer Service. Check exactly one customer receipt and Admin notification, their visible email logs and actual inbox delivery. A browser success redirect alone is not proof of capture.
+4. Check a monthly renewal without a duplicate handover task or duplicate charge/mail. Verify first-payment failure stays inactive; temporary renewal failure uses the original +24h/+48h attempts and +72h suspension deadline; invalid/expired credentials need replacement. Check replacement does not itself settle debt and unresolved/in-flight attempts are reconciled before another charge.
+5. Check missed scheduler windows without a retry burst, cancellation through the following month's end, no future billing after effective end, old debt retained while suspended months stop new accrual, and cross-month/late captures routed to staff review. Use test data and supported test-only timing; do not alter the host clock or live merchant resources.
+6. Configure/verify the persistent server-triggered scheduler before accepting unattended monthly renewals. A manual task run or WordPress visitor traffic is not proof of a functioning schedule. Complete real database concurrency/failure-recovery acceptance where still unverified.
+
+### Before any separately approved live launch
+
+- Review and approve the sales terms for live use, update checkout/versioned consent and confirmation documents consistently, and verify staff can handle unused withdrawal, refunds, immediate termination and chip-key deactivation without the ordinary cancellation notice. The new page/link alone did not implement that workflow or replace the pinned test-terms snapshot.
+- Verify notice/price-increase safeguards, discounts and final privacy/payment information; confirm Customer Service handover and manual key disabling/re-enabling procedures.
+- Remove or segregate test records, restore approved live settings only with release authorization, and deploy code without overwriting production customer/payment data. Preserve existing tested email behavior.
+- Simply's previously displayed staging deletion is 11 December 2026 at 14:11:11 (hosting display time; timezone not independently confirmed). Preserve the staging database/template-part edits and plugin records before expiry or arrange continuation. The Git repository alone does not back up hosted WordPress data. No expiry extension, database export or infrastructure change has been performed here.
+
 ## Authorized target
 
 Tron approved the prompt and final proposal and authorized development on Simply
