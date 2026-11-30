@@ -51,6 +51,7 @@ final class Admin {
             }
             $test=sanitize_email(wp_unslash($_POST['test_email']??''));
             $admin=sanitize_email(wp_unslash($_POST['admin_email']??''));
+            if ($test==='') $test=$admin;
             if (!is_email($test) || !is_email($admin)) throw new \DomainException('Valid intended test and Admin recipients required.');
             if (strtolower($test)!==strtolower($admin)) throw new \DomainException('During staging both customer and Admin messages must use the same intended test mailbox.');
             $enabled=!empty($_POST['enable']);
@@ -179,7 +180,7 @@ final class Admin {
         echo '<h2>Scheduler</h2><p>Last successful task: '.esc_html(get_option('bilvask_sub_last_run')?gmdate('c',get_option('bilvask_sub_last_run')):'not run').'. Server cron must be configured separately; no visitor-driven billing.</p>';
         $this->form('run','Run staging task once');
         if (current_user_can('manage_options')) {
-            echo '<h2>Protected test configuration</h2><p>Enter dedicated test credentials here; do not send them in chat. Saved values are encrypted and never displayed. Leave key fields blank to retain existing settings.</p>';
+            echo '<h2>Protected test configuration</h2><p>Enter dedicated test credentials here; do not send them in chat. Saved values are encrypted and never displayed. Leave key fields blank to retain existing settings. Leave the intended test mailbox blank to use the Admin notification mailbox.</p>';
             echo '<ul>';
             foreach (['api_key'=>'API key','private_key'=>'Account private key','merchant_id'=>'Merchant ID'] as $key=>$label) echo '<li>'.esc_html($label).': <strong>'.(Gateway::secret($key)?'Saved and readable':'Not configured').'</strong></li>';
             echo '</ul>';

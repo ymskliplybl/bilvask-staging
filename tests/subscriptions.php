@@ -256,6 +256,10 @@ $responses=[['code'=>200,'body'=>[]]]; $before=count($requests); $handle->invoke
 check(count($requests)===$before+1 && end($requests)['args']['method']==='GET' && str_ends_with(end($requests)['url'],'/subscriptions?page_size=1'),'Gateway connection check is read-only and creates no payment');
 $responses=[['code'=>200,'body'=>[['merchant_id'=>999]]]];
 rejects(fn()=>$handle->invoke($admin),'Connection check detects mismatched merchant ID');
+$_POST=['bv_admin'=>'settings','admin_email'=>'intended@example.test','enable'=>1,'test_confirm'=>1];
+$handle->invoke($admin);
+check(get_option('bilvask_sub_test_email')==='intended@example.test','Blank test mailbox uses the explicitly configured Admin notification recipient');
+$options['bilvask_sub_checkout_enabled']=false;
 $GLOBALS['test_caps']['manage_options']=false;
 $_POST=['bv_admin'=>'campaign','plan'=>'gull','enabled'=>1,'percent'=>'100','audience'=>'both','start'=>'2026-12-01','end'=>'2026-12-31'];
 rejects(fn()=>$handle->invoke($admin),'Admin campaign validation rejects free periods');
