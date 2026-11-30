@@ -375,6 +375,9 @@ check(count($e->store->list('enquiry'))===$before,'Enquiry observer ignores unre
 
 $hook(['subject'=>'Bilvask.fo – Nýggjur fyrispurningur av heimasíðuni','message'=>'<p>Anna</p><p>Contact question</p>','to'=>'intended@example.test']);
 
+$beforeEdited=count($e->store->list('enquiry'));
+$hook(['subject'=>'Edited Admin subject','message'=>'<p>Edited subject capture test</p>','headers'=>['X-Bilvask-Contact'=>'admin'],'to'=>'intended@example.test']);
+check(count($e->store->list('enquiry'))===$beforeEdited+1,'Edited Admin subjects still produce enquiry records through normalized WordPress headers');
 $r=$e->store->list('enquiry')[0];
 
 check($r['state']==='new' && $r['data']['delivery']==='transport_accepted' && !str_contains($r['data']['body'],'<p>'),'Existing contact mail is observed as a private plain-text enquiry without resending');
