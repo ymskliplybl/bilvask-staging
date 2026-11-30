@@ -92,3 +92,17 @@ keys or add a simulation backdoor to the deployed payment callback.
 - Await customer email verification before the hosted official test-card flow. No
   captured test payment or signed provider callback has been verified yet.
 - Production, fleet page and existing contact-mail configuration remain untouched.
+
+- Recipient correction: Tron cannot access the original mailbox and authorized info@mediatron.dk. Staging subscription test/customer and Admin notification recipients now use that address (the plugin requires matching intended recipients). Fresh artificial signup #9/QPTEST02/Gull is unverified; its verification email is transport_accepted. Original #4 remains unpaid/unverified. No production mail settings changed.
+
+- Alternative-account retest: Tron confirmed all three credentials saved successfully with matching info@mediatron.dk recipients. Authenticated read-only API check passed again. Fresh signup #18/QPTEST03/Gull created, verification transport accepted. Use this fresh subscription rather than #9, whose authorization was created under the previous merchant. Await email verification in the in-app browser; no hosted card payment/capture/callback verified yet. Production untouched.
+
+- Hosted retest after user verification: #18/QPTEST03 became verified, checkout successfully created/reached a Quickpay subscription window, then Quickpay returned 'No available payment-method for transaction' before showing a card form. No test card submitted, no capture or callback success verified; subscription remains pending_auth. Quickpay Manager requires interactive login in the in-app browser. Account/acquirer configuration remains the blocker to investigate; production untouched.
+
+## Admin workspace — 30 November 2026
+
+- Plugin 0.2.1 installed and browser-verified on Simply staging only; code 6fee4810b26e26375686ce55c282e819a8b0ddee, package SHA256 d84b267971cc7c188de87313809c362613975c3726ba6fa41d87995ec71fdab6.
+- 100 simulated assertions, full PHP lint and PR CI run 46469371127 passed.
+- Desktop/mobile overview, search, product view, mail history and unchanged-default template save verified. No paid orders or contact records existed; contact capture remains adapter-tested only.
+- Detailed capabilities, boundaries and recovery: docs/ADMIN-WORKSPACE.md. Production, Starvsportal2 and existing contact delivery unchanged; no provider test resumed.
+
