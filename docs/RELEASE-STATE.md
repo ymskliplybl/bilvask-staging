@@ -52,7 +52,7 @@ First install was additive. Deactivation removes plugin routes/actions without d
 payment/customer records. Previous generated ZIPs are retained locally for code rollback;
 no production database restoration or staging-to-production overwrite is authorized.
 
-## Follow-up without Quickpay credentials
+## Earlier follow-up without Quickpay credentials
 
 Tron confirmed test API credentials are not currently available and authorized continued
 customer/Admin and simulated-payment testing. Checkout remains disabled; do not invent
@@ -76,3 +76,19 @@ keys or add a simulation backdoor to the deployed payment callback.
   This does not establish automatic hosting cron or a provider integration test.
 - Deployed ZIP SHA256 matches the recorded 0.1.2 artifact above, sourced from code
   commit 30236f6. Production and the tested contact-mail flow remain untouched.
+
+## Quickpay test integration — 30 November 2026
+
+- Supersedes the earlier missing-credentials/disabled-checkout status: saved credentials
+  are readable and the authenticated read-only Quickpay subscriptions API check passed.
+- Deployed plugin 0.1.5 from commit 76a4a232fff96460df338b3f5929d7ca8ba8f3ef.
+  ZIP SHA256: 34c917e42c4d489fab1f351c2a2fc3401eb16327c8c8e8bef934517130afb082.
+- All 81 local assertions passed. PR CI run 46448593815 completed successfully.
+- Staging test checkout enabled. At Tron's instruction, the existing Admin notification
+  address is the intended test recipient. Blank test mailbox defaults to that address;
+  only operational staff see the prefilled address on the signup form.
+- Artificial signup #4 (QPTEST01, Gull) is unverified, with no payment order yet.
+  Its verification notification is transport_accepted; inbox arrival is not established.
+- Await customer email verification before the hosted official test-card flow. No
+  captured test payment or signed provider callback has been verified yet.
+- Production, fleet page and existing contact-mail configuration remain untouched.
