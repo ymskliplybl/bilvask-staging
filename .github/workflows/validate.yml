@@ -16,7 +16,7 @@ jobs:
           php-version: '8.5'
           coverage: none
       - name: PHP syntax
-        run: find wordpress/bilvask-subscriptions tests -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find wordpress/bilvask-subscriptions wordpress/bilvask-extendable tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Subscription and payment contracts
         run: php tests/subscriptions.php
       - name: Package integrity
