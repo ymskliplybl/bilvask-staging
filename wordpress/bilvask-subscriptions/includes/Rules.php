@@ -50,7 +50,7 @@ final class Rules {
     /** Conservative eligible retry classification. Unknown declines require review. */
     public static function retryAllowed(array $p): bool {
         foreach (array_reverse($p['operations']??[]) as $op) {
-            if (($op['type']??'')==='authorize' && empty($op['pending'])) {
+            if (in_array($op['type']??'',['authorize','recurring'],true) && empty($op['pending'])) {
                 return ($op['qp_status_code']??'')==='40000' && (string)($op['aq_status_code']??'')==='40413';
             }
         }

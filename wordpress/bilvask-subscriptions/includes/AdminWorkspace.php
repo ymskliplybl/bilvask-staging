@@ -27,17 +27,21 @@ final class AdminWorkspace {
     }
     private function url(string $view,array $args=[]): string { return admin_url('admin.php?'.http_build_query(array_merge(['page'=>'bilvask-subscriptions','view'=>$view],$args))); }
     private function link(int $id): string { return '<a href="'.esc_url($this->url('subscriptions',['subscription'=>$id])).'">#'.$id.'</a>'; }
+    private function manage(int $id): string { return '<a class="button" href="'.esc_url($this->url('subscriptions',['subscription'=>$id])).'">Umsit hald #'.$id.'</a>'; }
     private function date(int $ts): string { return $ts?Rules::local($ts)->format('d.m.Y H:i'):'—'; }
     private function money(int $amount): string { return number_format($amount/100,2,',','.').' kr.'; }
+    public static function stateLabel(string $state): string {
+        $labels=['active'=>'Virkið','verified'=>'Teldupostur váttaður','unverified'=>'Óváttað','pending_auth'=>'Bíðar eftir korti','payment_issue'=>'Gjaldstrupulleiki','suspended'=>'Steðgað','ended'=>'Endað','cancellation_scheduled'=>'Uppsagt','pending_customer_service'=>'Bíðar eftir kundatænastu','not_due'=>'Ikki klárt','completed'=>'Avgreitt','new'=>'Nýtt','in_progress'=>'Í viðgerð','transport_accepted'=>'Móttikið av postveitara','failed'=>'Miseydnað','sending'=>'Sendir','paid'=>'Goldið','unpaid'=>'Ógoldið','none'=>'Eingin skrásett lykilbroyting','enabled'=>'Lykil virkin','disabled'=>'Lykil óvirkin','enable_pending'=>'Virkja lykil','disable_pending'=>'Óvirkja lykil'];
+        return $labels[$state]??$state;
+    }
     private function badge(string $state): string {
-        $labels=['active'=>'Virkið','verified'=>'Teldupostur váttaður','unverified'=>'Óváttað','pending_auth'=>'Bíðar eftir korti','payment_issue'=>'Gjaldstrupulleiki','suspended'=>'Steðgað','ended'=>'Endað','cancellation_scheduled'=>'Uppsagt','pending_customer_service'=>'Bíðar eftir kundatænastu','not_due'=>'Ikki klárt','completed'=>'Avgreitt','new'=>'Nýtt','in_progress'=>'Í viðgerð','transport_accepted'=>'Móttikið av postveitara','failed'=>'Miseydnað','sending'=>'Sendir','paid'=>'Goldið','unpaid'=>'Ógoldið'];
-        return '<span class="bv-badge bv-'.esc_attr($state).'">'.esc_html($labels[$state]??$state).'</span>';
+        return '<span class="bv-badge bv-'.esc_attr($state).'">'.esc_html(self::stateLabel($state)).'</span>';
     }
     private function table(array $heads,array $rows): void {
         echo '<div class="bv-table-scroll"><table class="bv-table"><thead><tr>';
         foreach ($heads as $h) echo '<th scope="col">'.esc_html($h).'</th>';
         echo '</tr></thead><tbody>';
-        foreach ($rows as $row) { echo '<tr>'; foreach ($row as $cell) echo '<td>'.$cell.'</td>'; echo '</tr>'; }
+        foreach ($rows as $row) { echo '<tr>'; foreach ($row as $i=>$cell) echo '<td data-label="'.esc_attr($heads[$i]).'">'.$cell.'</td>'; echo '</tr>'; }
         if (!$rows) echo '<tr><td colspan="'.count($heads).'" class="bv-empty">Eingi úrslit. Royn at broyta leitina ella sígg øll.</td></tr>';
         echo '</tbody></table></div>';
     }
@@ -52,7 +56,7 @@ final class AdminWorkspace {
     private function filters(string $view,array $records,string $placeholder): void {
         $states=array_unique(array_column($records,'state')); sort($states);
         echo '<form class="bv-filters" method="get"><input type="hidden" name="page" value="bilvask-subscriptions"><input type="hidden" name="view" value="'.esc_attr($view).'"><label>Leita<input name="q" placeholder="'.esc_attr($placeholder).'" value="'.esc_attr($_GET['q']??'').'"></label><label>Støða<select name="status"><option value="">Allar støður</option>';
-        foreach ($states as $state) echo '<option value="'.esc_attr($state).'" '.selected($_GET['status']??'',$state,false).'>'.esc_html($state).'</option>';
+        foreach ($states as $state) echo '<option value="'.esc_attr($state).'" '.selected($_GET['status']??'',$state,false).'>'.esc_html(self::stateLabel($state)).'</option>';
         echo '</select></label>';
         if ($view==='mail') { echo '<label>Slag<select name="source">'; foreach ([''=>'Allir teldupostar','subscription'=>'Mánaðarhald','contact'=>'Kontaktfyrispurningar'] as $key=>$label) echo '<option value="'.esc_attr($key).'" '.selected($_GET['source']??'',$key,false).'>'.esc_html($label).'</option>'; echo '</select></label>'; }
         echo '<button class="button">Leita</button><a href="'.esc_url($this->url($view)).'">Nullstilla</a></form>';
@@ -67,9 +71,9 @@ final class AdminWorkspace {
         foreach (self::records($this->e->store,'subscription') as $s) $this->subs[$s['id']]=$s;
         $views=['overview'=>'Yvirlit','subscriptions'=>'Hald & kundar','service'=>'Kundatænasta','orders'=>'Bíleggingar & gjøld','products'=>'Vørur & avsláttur','templates'=>'Teldupostboð & rás','mail'=>'Teldupostloggur','enquiries'=>'Fyrispurningar','activity'=>'Søgulisti','settings'=>'Uppseting'];
         $view=sanitize_key($_GET['view']??'overview'); if (!isset($views[$view])) $view='overview';
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.5"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/admin.css',__FILE__)).'?ver=0.2.15"><div class="bv-workspace"><aside class="bv-sidebar"><div class="bv-brand">BilVask<span>.fo</span><small>UMSITING</small></div><nav aria-label="Bilvask umsiting">';
         foreach ($views as $key=>$label) echo '<a '.($view===$key?'aria-current="page"':'').' href="'.esc_url($this->url($key)).'">'.esc_html($label).'</a>';
-        echo '</nav><p>WordPress · Admin / Editor</p></aside><main class="bv-main"><header class="bv-heading"><div><span class="bv-eyebrow">YVIRLIT & UMSITING</span><h1>'.esc_html($views[$view]).'</h1></div><a class="button" href="'.esc_url(home_url('/?bilvask-hald=1')).'" target="_blank" rel="noopener">Sí kundarás ↗</a></header><div class="bv-test">STAGING · QUICKPAY TEST — Verulig atgongd til vaskihøllina verður ikki stovnað.</div>';
+        echo '</nav><p>WordPress · Admin / Editor</p></aside><main class="bv-main"><header class="bv-heading"><div><span class="bv-eyebrow">YVIRLIT & UMSITING</span><h1>'.esc_html($views[$view]).'</h1></div><a class="button" href="'.esc_url(home_url('/?bilvask-hald=1')).'" target="_blank" rel="noopener">Sí kundarás ↗</a></header>'.(Gateway::staging()?'<div class="bv-test">STAGING · QUICKPAY TEST — Verulig atgongd til vaskihøllina verður ikki stovnað.</div>':'').'';
         if ($notice) echo '<div role="status" class="bv-feedback">'.esc_html($notice).'</div>';
         if ($view==='overview') $this->overview();
         elseif ($view==='subscriptions') $this->subscriptions();
@@ -94,19 +98,35 @@ final class AdminWorkspace {
     }
     private function subscriptions(): void {
         if (!empty($_GET['subscription'])) { echo '<section class="bv-card"><a href="'.esc_url($this->url('subscriptions')).'">← Øll hald</a>'; $this->admin->subscriptions(); echo '</section>'; return; }
-        $all=array_values($this->subs); echo '<section class="bv-card">'; $this->filters('subscriptions',$all,'Navn, teldupostur, nummarpláta ella tilvísing');
+        $all=array_values($this->subs); echo '<section class="bv-card bv-record-list">'; $this->filters('subscriptions',$all,'Navn, teldupostur, nummarpláta ella tilvísing');
         $all=$this->filtered($all,fn($s)=>$s['ref'].' '.implode(' ',[$s['data']['name'],$s['data']['surname'],$s['data']['plate'],$s['data']['email']]));
-        $rows=[]; foreach ($this->slice($all,'subscriptions') as $s) { $d=$s['data']; $rows[]=[$this->link($s['id']).'<small>'.esc_html($s['ref']).'</small>','<strong>'.esc_html($d['name'].' '.$d['surname']).'</strong><small>'.esc_html($d['email']).'</small>',esc_html($d['plate']),esc_html($d['product']['name']),$this->badge($s['state']),esc_html($this->date((int)$d['paid_through'])),esc_html($this->date((int)$d['next_due'])),$this->badge($d['handover'])]; }
-        $this->table(['Hald','Kundi','Bilur','Pakki','Støða','Goldið til','Næsta gjald','Kundatænasta'],$rows); echo '</section>';
+        $rows=[]; foreach ($this->slice($all,'subscriptions') as $s) { $d=$s['data']; $rows[]=[$this->link($s['id']).'<small>'.esc_html($s['ref']).'</small>','<strong>'.esc_html($d['name'].' '.$d['surname']).'</strong><small>'.esc_html($d['email']).'</small>',esc_html($d['plate']),esc_html($d['product']['name']),$this->badge($s['state']),esc_html($this->date((int)$d['paid_through'])),esc_html($this->date((int)$d['next_due'])),$this->badge($d['handover']),$this->manage($s['id'])]; }
+        $this->table(['Hald','Kundi','Bilur','Pakki','Støða','Goldið til','Næsta gjald','Kundatænasta','Viðgerð'],$rows); echo '</section>';
     }
     private function service(): void {
-        echo '<section class="bv-card"><h2>Lyklar & undantøk</h2><p>Avgreið lykilin manuelt og skráset arbeiðið á haldinum. Hetta broytir ikki gjaldsstøðuna.</p>';
-        $rows=[]; foreach ($this->subs as $s) { $d=$s['data']; if ($d['handover']!=='pending_customer_service' && !in_array($d['key_action'],['disable_pending','enable_pending'],true) && empty($d['review'])) continue; $rows[]=[$this->link($s['id']),esc_html($d['name'].' '.$d['surname'].' · '.$d['plate']),esc_html($d['phone']),$this->badge($s['state']),$this->badge($d['handover']),esc_html($d['key_action'].' '.($d['review']??''))]; }
-        $this->table(['Hald','Kundi / bilur','Telefon','Haldsstøða','Útflýggjan','Uppgáva'],$rows); echo '</section>';
+        echo '<section class="bv-card bv-record-list"><h2>Lyklar & undantøk</h2><p>Avgreið lykilin manuelt og skráset arbeiðið á haldinum. Hetta broytir ikki gjaldsstøðuna.</p>';
+        $rows=[]; foreach ($this->subs as $s) {
+            $d=$s['data']; if ($d['handover']!=='pending_customer_service' && !in_array($d['key_action'],['disable_pending','enable_pending'],true) && empty($d['review'])) continue;
+            $tasks=[]; $hidden='<input type="hidden" name="subscription" value="'.$s['id'].'">';
+            ob_start();
+            if ($d['handover']==='pending_customer_service') {
+                $tasks[]='Útflýggja lykil og vegleið kundan';
+                $this->form('handover','Vátta útflýggjan',$hidden.'<label>Ikki-loynilig lykiltilvísing<input name="key_reference" maxlength="200" required></label>');
+            }
+            if (in_array($d['key_action'],['disable_pending','enable_pending'],true)) {
+                $label=$d['key_action']==='disable_pending'?'Óvirkja fysiskan lykil':'Virkja fysiskan lykil'; $tasks[]=$label;
+                $this->form('key_done','Vátta: '.$label,$hidden.'<input type="hidden" name="expected_key_action" value="'.esc_attr($d['key_action']).'">');
+            }
+            if (!empty($d['review'])) $tasks[]='Krevur viðgerð: '.$d['review'];
+            $actions=ob_get_clean().$this->manage($s['id']);
+            if (!empty($d['key_reason'])) $tasks[]=$d['key_reason'];
+            $rows[]=[$this->link($s['id']),esc_html($d['name'].' '.$d['surname'].' · '.$d['plate']),esc_html($d['phone']),$this->badge($s['state']),$this->badge($d['handover']),esc_html(implode(' · ',$tasks)),$actions];
+        }
+        $this->table(['Hald','Kundi / bilur','Telefon','Haldsstøða','Útflýggjan','Uppgáva','Viðgerð'],$rows); echo '</section>';
     }
     private function orders(): void {
         $orders=self::records($this->e->store,'order');
-        echo '<section class="bv-card"><p>QUICKPAY TEST · Støðan kemur frá gjaldsváttan og avstemming. Eingin knappur merkir eitt óváttað gjald sum goldið.</p>';
+        echo '<section class="bv-card"><p>'.(Gateway::staging()?'QUICKPAY TEST · ':'').'Støðan kemur frá gjaldsváttan og avstemming. Eingin knappur merkir eitt óváttað gjald sum goldið.</p>';
         $this->filters('orders',$orders,'Navn, nummarpláta, bílegging ella tilvísing');
         $orders=$this->filtered($orders,function($o) { $s=$this->subs[$o['owner']]['data']??[]; return $o['id'].' '.$o['ref'].' '.implode(' ',[$s['name']??'',$s['surname']??'',$s['plate']??'',$s['email']??'']); });
         $rows=[]; foreach ($this->slice($orders,'orders') as $o) { $s=$this->subs[$o['owner']]['data']??[]; $d=$o['data']; $rows[]=['<strong>#'.$o['id'].'</strong><small>'.esc_html($d['key']??'').'</small>',$this->link($o['owner']).' '.esc_html($s['plate']??''),esc_html($this->money($d['amount'])),esc_html($this->money($d['vat']??0)),$this->badge($o['state']),esc_html((string)($d['attempts']??0)),'<details><summary>Gjaldsroyndir</summary>'.$this->attempts($o).'</details>']; }

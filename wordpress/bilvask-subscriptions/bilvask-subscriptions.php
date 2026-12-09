@@ -1,23 +1,23 @@
 <?php
 /**
- * Plugin Name: Bilvask Monthly Subscriptions (Staging Test)
- * Description: Monthly wash subscriptions, passwordless access and Quickpay test payments. Staging only.
- * Version: 0.2.13
+ * Plugin Name: Bilvask Monthly Subscriptions
+ * Description: Monthly wash subscriptions, passwordless access and Quickpay recurring payments. Explicit staging/production configuration.
+ * Version: 0.3.0
  * Requires at least: 6.6
  * Requires PHP: 8.2
  */
 defined('ABSPATH') || exit;
-foreach (['Rules','Store','Gateway','MailTemplates','Engine','Front','ContactMailTemplates','ContactMailLog','AdminWorkspace','Admin'] as $class) require_once __DIR__.'/includes/'.$class.'.php';
+foreach (['Rules','Store','Gateway','MailTemplates','Engine','Front','ContactMailTemplates','ContactMailLog','AdminWorkspace','Admin','Cron'] as $class) require_once __DIR__.'/includes/'.$class.'.php';
 
 register_activation_hook(__FILE__,function() {
-    if (!\Bilvask\Subscriptions\Gateway::staging()) wp_die('This development build may only be activated on the approved Simply staging hostname.');
+    if (!\Bilvask\Subscriptions\Gateway::supported()) wp_die('Configure the approved Bilvask environment before activation.');
     (new \Bilvask\Subscriptions\Store())->install();
     foreach (['administrator','editor'] as $role) { $r=get_role($role); if ($r) $r->add_cap('bilvask_subscriptions'); }
-    update_option('bilvask_sub_version','0.2.13',false);
+    update_option('bilvask_sub_version','0.3.0',false);
 });
 // No visitor-driven billing cron is installed. Use the documented server/CLI trigger.
 add_action('plugins_loaded',function() {
-    if (!\Bilvask\Subscriptions\Gateway::staging()) return;
+    if (!\Bilvask\Subscriptions\Gateway::supported()) return;
     $engine=new \Bilvask\Subscriptions\Engine();
     new \Bilvask\Subscriptions\Front($engine);
     // Preserve the editable theme navigation's hierarchy in its mobile link copy.
@@ -44,6 +44,7 @@ add_action('plugins_loaded',function() {
         return $html;
     },20,2);
     add_action('rest_api_init',function() use($engine) {
+        \Bilvask\Subscriptions\Cron::register($engine);
         register_rest_route('bilvask-sub/v1','/callback',['methods'=>'POST','permission_callback'=>'__return_true','callback'=>function($request) use($engine) {
             try {
                 if (strlen($request->get_body())>1048576) return new WP_Error('body_size','Invalid body',['status'=>413]);
@@ -55,6 +56,6 @@ add_action('plugins_loaded',function() {
         }]);
     });
     if (defined('WP_CLI') && WP_CLI) {
-        WP_CLI::add_command('bilvask-subscriptions run',function() use($engine) { $engine->tick(); WP_CLI::success('Staging subscription task completed.'); });
+        WP_CLI::add_command('bilvask-subscriptions run',function() use($engine) { $engine->tick(); WP_CLI::success('Subscription task completed.'); });
     }
 });

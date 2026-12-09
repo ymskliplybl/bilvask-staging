@@ -1,6 +1,47 @@
+## 0.3.0 #202 checkout and renewal accepted — 9 December 2026
+
+Supersedes earlier pending #202 acceptance notes. Owner confirmed delivered initial code 003030. Completed official Quickpay approved Visa test-card authorization for existing #202 / QA030 / Release030 Staging, using the existing hosted session. No real card, merchant branding changes, production changes or publishing.
+
+Initial order #208: 333.13 DKK (9–31 December), attempt #209 bt1ef29d8b6d937ee7, provider payment 632273361. Read-only provider inspection showed test_mode=true, processed, completed recurring/capture operations with amount 33313 and qp/aq 20000. Subscription active; initial handover pending and one Admin alert accepted to info@bilvask.fo; receipt:208 accepted to info@mediatron.dk.
+
+January renewal order #213: 449.00 DKK, attempt #214 bt85d1025e4f5377bb, provider 632273445. First response genuinely pending; subsequent fixed-boundary processing/provider read confirmed test_mode=true, processed, completed recurring/capture for 44900, qp/aq 20000. Subscription active, paid_through/next_due 1 February 2027. Repeated fixed 1 January processing retained exactly the two orders and two attempts, one receipt per order, and the original single handover alert/task. No duplicate charge or handover. Receipt:213 transport accepted; inbox receipt not independently confirmed.
+
+Existing staging QA utility updated 0.1.4 -> 0.1.5 with hard-coded #202 identity/approved-mailbox/accepted-test-authorization checks and fixed request-local 1 January clock (never advances on repeat; no host clock/global scheduler change). PHP lint passed. Deactivated afterward: WordPress showed Activate | Delete for 0.1.5. Prior QA fixtures remain frozen; #202 remains an active artificial acceptance record paid to February, to be removed from any release candidate. Runtime subscription plugin stays 0.3.0.
+
+Customer return in the separate automated browser lacked the owner's Edge management cookie and showed signup; backend callback/capture succeeded. Original same-browser customer return confirmation and PIN-change email were not reverified here. Initial identification email delivery/code is owner-confirmed; receipts/Admin messages are transport evidence only. January advance is a scoped QA trigger, not elapsed real-world unattended January scheduling. Existing Simply cron was not changed. Production and Starvsportal configurations untouched.
+## 0.3.0 staging installation — 9 December 2026
+
+Installed the existing plugin update through staging WP Admin: replacement table confirmed 0.2.20 -> 0.3.0 and destination staging-1795180219; WordPress reported Plugin updated successfully. Artifact SHA256 da4ad81e4e88e1ffe4010ed194d33669899045cf0e1055e7ca8d217738d695c6. No production publishing or settings changes.
+
+Current saved Quickpay connection passed the read-only check. Test checkout remains enabled; saved encrypted credentials retained. Scheduler reported 2026-12-09T01:00:21+00:00 HTTP 200 / errors 0. No cron rotation or global manual billing run.
+
+Fresh artificial signup #202, Release030 Staging / QA030 / approved test mailbox info@mediatron.dk, completed signup submission under 0.3.0. Verification email transport accepted at 01:02 UTC; staff preview includes the identification-code reference and redacts its value and secure link. Awaiting user opening that email link; no new checkout capture or renewal acceptance claimed for 0.3.0 yet. Earlier provider lifecycle evidence is historical. All prior QA fixtures remain frozen and QA utility inactive.
+
+Local recheck: 248 simulated assertions and payment-return JS checks passed. Inbox delivery/code contents, hosted checkout/callback, fresh monthly renewal and code-change email still require completion. User must open the latest Release030 verification email in the test browser to resume checkout. Production remains untouched and publishing is on hold.
 # Subscription staging state — 30 November 2026
 
-## Resume here — current checkpoint, 30 November 2026
+## Resume here — current checkpoint, 9 December 2026
+
+- Local **0.3.0 production payment candidate** prepared using the current-account release policy; 248 simulated assertions pass. NOT installed: hosted staging remains 0.2.20, production untouched. See [production payment controls/activation plan](PRODUCTION-PAYMENTS.md). Final terms/privacy, real PR CI, cleanup/migration and approved live acceptance/release remain pending. ZIP SHA256 da4ad81e4e88e1ffe4010ed194d33669899045cf0e1055e7ca8d217738d695c6.
+
+- Latest staging **0.2.20**: subscription Admin recipient info@bilvask.fo saved/verified after reload; customer tests remain info@mediatron.dk. Separate-recipient rules covered by 201 assertions. Current merchant retained per Tron, dedicated accounts become a later credential change. No live mode, production or contact/global mail change.
+
+- Release preparation is active; publishing remains on hold. See [go-live plan and owner inputs](GO-LIVE-PLAN.md). Dedicated Bilvask Quickpay/Clearhaus not ready; live mailbox confirmed as info@bilvask.fo (access now works); final approved terms/privacy text awaits delivery. Tron handles staging deadline. No production-mode code/configuration or production data changed by this preparation.
+
+- Latest staging update: **0.2.19**, code-reference email implemented and browser-tested signup #196. Tron is handling Simply staging deadlines; expiry remains 11 December 2026 14:11:11. See identification-code email section below. Production unchanged.
+
+- Previous pause checkpoint (release preparation resumed 9 December): recovery kit: `C:/Users/skaal/OneDrive/Documents/ChatGPT/Bilvask.fo/staging-development/artifacts/staging-backup-2026-12-09`; read its RESTORE.md before any recovery. Staging deletion remains **11 December 2026 14:11:11**, with no extension confirmed or applied. Production untouched and publishing on hold. Confirm hosting preservation before resuming development. No isolated restore has been tested.
+
+- Preservation update: all five staging backup archives and wp-config.php are saved locally; full ZIP CRC/gzip checks passed, 47 active WordPress tables and 0.2.18 code verified, SHA256 manifest saved. Correct root .htaccess and official matching WordPress 7.1.5 core package are now saved; 3,783 official core file checksums pass. Reconstruction instructions are included. Isolated restore remains untested. UpdraftPlus deactivated; expiry unchanged. See [staging backup status and next steps](STAGING-BACKUP.md).
+
+- Simply staging runs subscription plugin **0.2.18**, following 0.2.14/0.2.15 operational UI updates and the confirmed recurring-operation decline fix. Production publishing remains on hold.
+- Monthly renewal, generic recurring decline, suspension and resulting disable/recovery-enable tasks were verified with dedicated fixtures and real Quickpay test-mode responses. Permitted +24/+48h retry boundaries and suspended debt pause were exercised using an explicit staging HTTP adapter and request-local clock; not real insufficient-funds provider attempts or unattended cron evidence.
+- Detailed results, provider/order IDs, cleanup and evidence limits: [Lifecycle acceptance](LIFECYCLE-ACCEPTANCE.md). All QA fixtures frozen; temporary utility deactivated. Normal contact flow and original subscription records remain untouched.
+- Latest local validation: 191 assertions, PHP lint and payment-return JS checks passed. Plugin 0.2.18 artifact SHA256 e7fd64108a1d5e3c2c067058cac94d0aefc7a65e5ec50541cea41b0fb5f4aa40. Current implementation remains local on codex/monthly-subscriptions; remote synchronization/real PR CI pending, no merge.
+- Persistent hosting scheduler is configured and an unattended run verified: Simply job 98229, every five minutes, HTTP 200 / zero errors, real Quickpay test retry capture and automatic suspension/key task. See [staging cron](STAGING-CRON.md). Dedicated merchant acceptance and broader prelaunch checks remain pending. Simply previously displayed staging deletion 11 December 2026 14:11:11; backup preservation completed as described above; no hosting extension applied.
+
+
+## Historical checkpoint — 30 November 2026
 
 This section is the current summary; later sections retain historical evidence.
 Update: the alternative account now has a successful first test capture; see the 0.2.7 section below. Dedicated Bilvask-account acceptance remains pending. No further provider
@@ -288,3 +329,87 @@ Admin independently confirmed subscription #77 active, paid_through/next_due 202
 Mail log increased from 23 to 25 entries: exactly one receipt:83 (“Gjaldið er móttikið · Silvur”) and one handover (“Lykil at avgreiða · QPTEST29”), both transport_accepted to info@mediatron.dk at 30 Nov 23:35 Atlantic/Faroe (1 Dec 00:35 Europe/Copenhagen). Receipt preview confirmed correct plan, plate, 13.30 total, 2.66 MVG, covered day, next regular 399 DKK renewal, collection wording and terms/secure management links with token redaction in Admin. Inbox delivery/rendering not independently verified in this acceptance test.
 
 No new source/deployment changes were needed for this test. Production, Starvsportal2 source/configuration, recipient settings and established email flow unchanged. Dedicated Bilvask merchant and broader renewal/retry/replacement/cancellation/server-scheduling acceptance remain separate prelaunch work.
+
+
+## 0.2.14 — operational subscription and Customer Service controls (2026-12-09; staging installed)
+
+Installed on Simply staging through the established WP Admin ZIP replacement after user sign-in and explicit deployment approval. WordPress showed 0.2.13 → 0.2.14 and Plugin updated successfully. Production untouched. Existing branch was clean at ded0e15 and eight commits ahead of its tracking branch before this work; no remote push/CI run or merge performed in this turn.
+
+- Hald & kundar adds an explicit management action per subscription; selected details open immediately. Staff can edit first/surname, phone, normalized registration and private notes. Verified email, PIN, package, pricing, payment state and entitlement remain unchanged. No email or provider call from saving customer details. Package changes are outside the user-selected scope.
+- Kundatænasta displays readable tasks and protected inline handover/key completion forms, reusing the existing handlers and audit trail. Handover requires a non-secret key reference; completed tasks reject repeat submissions. Physical key actions remain separate from billing.
+- 164 simulated PHP assertions pass, all plugin/test PHP files lint, existing payment-return JS checks pass, package boundary and git diff whitespace checks pass. No live payment or email initiated. Real PR CI remains unverified for this change; no merge performed. Live operational POST verification is recorded below.
+- Prepared artifact artifacts/bilvask-subscriptions-0.2.14.zip SHA256 131ccc5991cfe892e6aec1080389b7006aa02e3456558434efebcd332ed74b01. Previous 0.2.13 artifact retained. No schema migration.
+
+
+### Staging acceptance — 0.2.14
+
+- Hald list exposes Umsit hald #77; selected QPTEST29 record opened expanded with customer editor. Saved first name Return → Return QA and QA staff note, observed persisted values and success, then restored first name to Return. Original phone, plate QPTEST29, email and Silvur package retained. QA note explicitly says staging verification only and no physical key issued.
+- Kundatænasta showed four readable handover tasks with direct forms. Completed artificial #77 once using STAGING-QA-77-NO-PHYSICAL-KEY. Success response; #77 disappeared from pending tasks while #53/#42/#31 remained. Reopened #77: handover completed, active state unchanged, original order #83 still paid 13.30 DKK, one attempt, same captured provider reference 630516797, same paid_through/next_due and existing three notifications. No physical key issued, payment/provider action or new email initiated.
+- Søgulisti verified two customer_details events and one handover event for #77, staff ID 3; displayed 08.12.2026 23:08 Atlantic/Faroe (09 Dec 00:08 Europe/Copenhagen).
+- Manual enable/disable completion remains adapter-tested only: staging has no pending tasks of those types. No financial states were altered to fabricate them. Screen functional checks used the actual narrow IAB viewport; a separate full desktop visual acceptance was not performed.
+- Deployed ZIP hash unchanged from the prepared artifact above. Prior 0.2.13 ZIP remains available for code rollback; it does not undo the test record edits. No database restoration or migration. Remote branch synchronization/real PR CI remain pending; repository source is preserved locally.
+
+
+## 0.2.15 — operational UX and physical-key task acceptance (2026-12-09)
+
+Installed on Simply staging through WP Admin ZIP replacement, visibly 0.2.14 → 0.2.15 and Plugin updated successfully. Artifact SHA256 6ac39c1879d264c8dd9e4fbbf22dca6a6a6f0c9e77e872545529f66005d63528. Previous packages retained; no schema migration, production release or provider transaction. Source changes remain local; remote branch synchronization and real PR CI are pending, with no merge.
+
+### UX changes
+- Faroese shared state labels and list filters; selected subscription presents separate financial, handover and physical-key summaries. Customer details, key work and agreement/payment sections replace the flat mixed-language actions. Financial changes and provider diagnostics remain accessible under explicit disclosures. No package editor.
+- Required customer fields, telephone input and saved-error draft preservation. Live invalid plate --- returned a Faroese validation message while retaining Return UX Test and the invalid plate; original Return / QPTEST29 restored afterward. No invalid edit persisted.
+- Subscription and Customer Service lists become labelled record cards on mobile, with full-width action controls; desktop tables retained. Screenshots reviewed at 1440×1000 and 390×844; temporary viewport reset.
+- Staff may request a physical-key task with reason after completed handover. Pending tasks cannot be replaced. Enable requires canonical active/cancellation_scheduled state and unexpired cancellation end; this does not assert scheduler freshness. Completion requires the expected pending action, preventing a stale opposite-task form from completing a changed task; enable rechecks current subscription state. No entitlement or payment mutation, mail or provider request in these handlers.
+
+### Live staging key acceptance — artificial #77 / QPTEST29
+- Baseline: active / Silvur, handover completed, key_action none. Order #83 / 2026-11 paid 13.30 DKK, one attempt, captured provider #630516797; paid_through and next_due both 01.12.2026 00:00 WET, cancellation end unset. These existing dates were observed and not advanced; monthly scheduler acceptance remains separate work.
+- Requested disable_pending with explicit STAGING simulated reason; Kundatænasta showed the task. Completed once there; task left queue and subscription detail showed Lykil óvirkin.
+- Requested enable_pending with explicit STAGING simulated reason; Kundatænasta showed the task. Completed once there; task left queue and detail showed Lykil virkin. Final test record retains enabled plus QA reason and the existing no-physical-key reference. No real key was issued, enabled or disabled.
+- After both steps: active status, completed handover, Silvur, order #83 paid amount/attempt count, dates and captured provider reference unchanged. Detail showed the same three notifications; no new email or provider action initiated. Staff ID 3 audit showed two key_request and two key_done events at 08.12.2026 23:14 Atlantic/Faroe (09 Dec 00:14 Europe/Copenhagen). Other three handover tasks remain pending.
+- 176 simulated PHP assertions pass, including the complete key request/completion cycle, data preservation, duplicate/pending guards, stale opposite actions and suspended enable rejection. Changed PHP files lint; unchanged payment-return JS checks pass; plugin package boundary verified. Hardware and automatic suspension/recovery integration remain outside this manual operational task test.
+
+
+## 0.2.16 — monthly lifecycle acceptance and terminal recurring failures
+
+Installed on Simply staging 9 December 2026 after 182 assertions and relevant syntax/JS checks. Corrects completed recurring operation failures previously remaining pending, while preserving asynchronous pending handling and strict retry classification. Full real-provider versus adapter evidence, fixture IDs, frozen cleanup and remaining limits: docs/LIFECYCLE-ACCEPTANCE.md. Production untouched.
+
+
+## 0.2.18 — unattended Simply staging cron (9 December 2026)
+
+Added the staging-only secret-protected no-store HTTP scheduler using existing tick/locks/cursor. Hash-only secret configuration, rotation and disable controls are Administrator-only; cron diagnostics visible in Uppseting. Frozen fixtures excluded; unattended recurring charges verify accepted merchant-matching test-mode authorization before POST. 191 assertions, 13-file PHP syntax and package boundary checks pass; unchanged payment-return JS checks pass.
+
+Configured separate Simply job 98229 (*/5 * * * *, Europe/Copenhagen). Actual unattended 23:41:12Z run returned HTTP 200 and zero WP errors; test #167 renewal retry captured 399 DKK / payment 632271106, and test #171 suspended with a key-disable task without another attempt. QA utility deactivated and acceptance fixtures frozen; cron remains enabled. Production cron 87781 unchanged. No production release or PR merge; source/real PR CI synchronization remains pending. Details, artifact and acceptance limits: STAGING-CRON.md.
+
+## Identification-code email — staging 0.2.19, 9 December 2026
+
+- Latest instruction supersedes the earlier no-PIN-email/save-locally requirement: send customers their six-digit car-wash identification code as an email reference. It remains separate from online authentication.
+- Initial verification mail includes the submitted code; leading zeros preserved. Signup no longer requires pin_saved. Customer code changes send a new code-reference email. Only hashes persist in subscription records; staff mail-history previews redact codes, and private-mail exclusion from WP Mail Logging remains. Existing hashed-only codes cannot be recovered or retrospectively emailed; customer can set a new code. No contact mail transport/template changes.
+- Installed 0.2.19 on Simply staging through existing plugin upload/replace flow; WordPress confirmed success. Browser confirmed new signup guidance and absence of old checkbox. Artificial signup #196 / CODE001 / Code Reference Test Staging used info@mediatron.dk; verify mail accepted by provider and staff preview shows [kota fjald]. #196 remains unverified, no paid-through/next due and no orders. Inbox delivery not independently verified. Code-change mail/payment invariance covered by simulated tests, not browser account recovery.
+- Validation: 198 simulated assertions, all plugin PHP syntax checks and package boundary check passed. ZIP SHA256 d88f4dd89d8b55c2caf76fd372f55a980a04cb81bcc29183de53d0d200fa5ce4. Code overlay copied into verified recovery kit; original DB/content backup stays 0.2.18. Local source remains uncommitted with earlier work; no real PR CI or merge performed this task.
+- Simply panel rechecked: deletion still 11 December 2026 14:11:11, no self-service extension control. Support FAQ does not document extension; provider extension availability remains unconfirmed. Tron will handle Simply staging deadlines directly. No support message, purchase, migration or expiry change performed.
+- Production untouched. This build still enforces the exact staging hostname, test-only Quickpay and recipient allowlist. Do not treat a staging-to-live clone as production readiness: it also overwrites production DB/settings and carries test records/configuration. Production publishing remains on hold pending explicit release preparation/approval.
+
+### 0.2.20 Admin recipient separation
+
+Installed on staging using existing upload/replace flow; WordPress confirmed update. Separate configured recipients now supported without opening customer signup/mail to the Admin address. Settings verified visually after reload. No key field submitted, saved credentials readable and checkout remains staging-test enabled. Artifact SHA256 9b65d1604c9a85023a4cf019957294a3be583a94cb711bebb80539bc923cdde3; 201 assertions pass. No inbox test sent to new Admin mailbox. Current merchant retained per explicit owner decision; no financial transfer performed. Production untouched.
+
+### #202 verification follow-up — 9 December 2026
+
+Owner confirmed inbox delivery of the verification email and leading-zero code 003030. Email verification completed in owner's Edge session: Admin shows Teldupostur váttaður; no orders/payments yet. Owner's checkout shows Gull / QA030, 333.13 DKK initial proration 9–31 December and 449.00 DKK due 1 January. Reopening the consumed verification link correctly rejects it; do not reuse or store the private token.
+
+Native Edge automation failed with unavailable cached accessibility elements and inconsistent window geometry, including after one reconnect. Checkout submission/card authorization still needs owner completion in the existing Edge session. No captured payment, fresh renewal or duplicate-charge acceptance is claimed for #202. No credentials, cron or production settings changed; no publishing. Existing QA utility remains inactive and prior QA fixtures frozen.
+
+## Recovery kit refreshed after #202 acceptance — 9 December 2026
+
+Updated project/root AGENTS memory and the existing staging-backup-2026-12-09 folder. Fresh staging-only Updraft database backup 207c9aa5afa9 at 01:17 UTC downloaded and saved (340351 bytes; SHA256 1457782447409d378a1c139154b84efdd2d3a8c40c998d982840634428c8cfa7). Gzip integrity passed; 47 CREATE TABLE definitions and QA030, Release030, both captured provider IDs, January order reference and receipt marker present. Original DB/content snapshot preserved. 0.3.0 ZIP matches all 17 current source files; archive CRC passed. Acceptance notes, recovery instructions, memory copy and production preparation docs saved with regenerated SHA256SUMS (25 files); all ZIP/gzip integrity checks passed. No isolated restore tested.
+
+UpdraftPlus temporarily reactivated solely for the database snapshot, then deactivated without removing settings; WordPress Activate | Delete verified. Lifecycle QA remained inactive. Existing backup schedules showed nothing scheduled. Production untouched, no publishing, no merchant branding changes. Staging deadline unchanged; user handles Simply. The fresh database snapshot includes active UpdraftPlus and restoration instructions explicitly require disabling it before WordPress starts.
+
+## Current owner-directed launch preparation — 9 December 2026
+
+0.3.0 is installed/test-accepted on staging. Final terms/privacy and the launch merchant credentials will be installed manually by Tron later. Do not treat either as completed or enable live checkout before they are configured. Tron accepts the host's automatic 24-hour production backup; agent has not verified its latest timestamp or restore.
+
+Authorized staging cleanup completed: 15 known artificial subscriptions and 190 related subscription/order/attempt/token/mail/event records moved to recoverable qa_archived rows; their original rows are saved in private non-autoload option bilvask_qa_archive_030. Hald and Kundatænasta show zero records. Enquiries, products, templates, credentials and contact flow unchanged. Existing Lifecycle QA updated to 0.1.6 for guarded archive/restore and then deactivated. The fresh 01:17 pre-cleanup database remains in the verified recovery kit. Archive/restore is a staging rollback aid, not production data: exclude qa_archived rows and bilvask_qa_archive_030 from the final release candidate. No hard deletion or provider cancellation/refund occurred.
+
+URL preparation: the runtime source has exactly one staging hostname reference, the deliberate Gateway::staging guard. Customer links, payment returns/callbacks, REST endpoints and terms links derive from home_url/rest_url. On the approved target set WordPress home and siteurl to https://bilvask.fo and perform a serialization-safe staging-origin to live-origin search/replace in copied CMS content/settings, including navigation, media and block/template data; inspect dry-run counts first. Do NOT change the currently running staging home/siteurl, callback origin, staging-only guard or Simply staging cron URL to live. Staging-to-live copying and this target-only URL operation remain unexecuted because production is on hold.
+
+Source is being synchronized to the existing codex/monthly-subscriptions branch / draft PR #1. Do not deploy the repository wholesale into public_html: only the reviewed WordPress plugin/theme artifacts belong in the site, not tests/docs/artifacts or the QA utility. Git source synchronization is not publishing or approval to merge/deploy. Checkout/renewal/code email evidence is completed as recorded; same-browser return, replacement/cancellation and changed-code inbox delivery were not all repeated in the #202 run.

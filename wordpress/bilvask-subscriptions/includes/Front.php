@@ -34,12 +34,12 @@ final class Front {
             } catch (\Throwable $e) { $this->notice=$e->getMessage(); }
         }
         status_header(200);
-        echo '<!doctype html><html lang="fo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mánaðarhald · Bilvask.fo staging</title>';
+        echo '<!doctype html><html lang="fo"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Mánaðarhald · Bilvask.fo</title>';
         // Private token pages must not run third-party analytics injected by wp_head/footer.
-        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.2.13"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>STAGING · QUICKPAY TEST</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.13" defer></script></body></html>'; exit;
+        echo '<link rel="stylesheet" href="'.esc_url(plugins_url('../assets/subscriptions.css',__FILE__)).'?ver=0.2.13"></head><body class="bilvask-sub-page"><header class="bv-sub-header"><a href="https://bilvask.fo/">BilVask.fo</a><span>'.(Gateway::staging()?'STAGING · QUICKPAY TEST':'Mánaðarhald').'</span></header><main>'.$this->render().'</main><script src="'.esc_url(plugins_url('../assets/payment-status.js',__FILE__)).'?ver=0.2.13" defer></script></body></html>'; exit;
     }
     private function handle(): void {
-        if (!Gateway::staging()) throw new \RuntimeException('Staging only.');
+        if (!Gateway::supported()) throw new \RuntimeException('Staging only.');
         $action=sanitize_key($_POST['bv_action']??'');
         if ($action==='signup') {
             $this->e->signup(wp_unslash($_POST)); $this->signupSent=true; $this->notice=''; return;
@@ -59,8 +59,8 @@ final class Front {
         if ($action==='request_access') {
             $email=sanitize_email(wp_unslash($_POST['email']??''));
             $this->e->rate('access:'.($_SERVER['REMOTE_ADDR']??'').':'.$email);
-            if (strtolower($email)===strtolower(get_option('bilvask_sub_test_email',''))) {
-                foreach ($this->e->store->list('subscription') as $s) if (strtolower($s['data']['email'])===strtolower($email)) {
+            if (Gateway::recipientAllowed($email)) {
+                foreach ($this->e->store->list('subscription') as $s) if (strtolower($s['data']['email'])===strtolower($email) && Gateway::owns($s)) {
                     $purpose=$s['state']==='unverified'?'verify':'access';
                     $link=home_url('/?bilvask-hald=1&'.$purpose.'='.$this->e->token($s['id'],$purpose));
                     $this->e->email($s['id'],'access:'.bin2hex(random_bytes(8)),'Umsit títt hald',"Halt fram við tryggu slóðini:\n$link");
@@ -77,14 +77,14 @@ final class Front {
             case 'requote': $this->e->requote($s['id']); $this->notice='Prísdømið er dagført. Kanna upphædd og dagfestingar áðrenn tú heldur fram.'; break;
             case 'checkout':
                 if (empty($_POST['accept_quote'])) throw new \DomainException('Vátta upphædd, dagfestingar og treytir.');
-                if (!get_option('bilvask_sub_checkout_enabled')) throw new \RuntimeException('Test-gjald er ikki sett upp enn.');
+                if (!Gateway::checkoutEnabled()) throw new \RuntimeException('Gjald er ikki sett upp enn.');
                 $url=$this->e->authorize($s['id']); wp_redirect($url,303); exit;
             case 'card':
                 if (empty($s['data']['paid_through'])) throw new \DomainException('Gjaldið fyrsta gjaldið við gjaldsknappinum fyri at virkja haldið.');
-                if (!get_option('bilvask_sub_checkout_enabled')) throw new \RuntimeException('Test-gjald er ikki sett upp enn.');
+                if (!Gateway::checkoutEnabled()) throw new \RuntimeException('Gjald er ikki sett upp enn.');
                 $url=$this->e->authorize($s['id'],true); wp_redirect($url,303); exit;
             case 'recover':
-                if (!get_option('bilvask_sub_checkout_enabled')) throw new \RuntimeException('Test-gjald er ikki sett upp enn.');
+                if (!Gateway::checkoutEnabled()) throw new \RuntimeException('Gjald er ikki sett upp enn.');
                 $this->e->store->locked('sub:'.$s['id'],function() use($s) {
                     $s=$this->e->store->get($s['id']);
                     if (empty($s['data']['authorized']) || ($s['data']['end'] && $s['data']['end']<=time())) throw new \DomainException('Gjaldsheimild ella haldstíð skal kannast.');
@@ -96,12 +96,11 @@ final class Front {
                 });
                 $this->notice='Gjaldsroyndin er skrásett. Virkið hald verður bert váttað eftir móttikið gjald.'; break;
             case 'restart':
-                if (!get_option('bilvask_sub_checkout_enabled') || empty($_POST['accept_restart'])) throw new \DomainException('Vátta gjaldið fyri at halda fram.');
+                if (!Gateway::checkoutEnabled() || empty($_POST['accept_restart'])) throw new \DomainException('Vátta gjaldið fyri at halda fram.');
                 $this->e->acceptRestart($s['id']); $this->notice='Uppskotið er góðkent. Bíða eftir gjaldsváttan.'; break;
             case 'reset_pin':
-                $pin=Rules::pin((string)($_POST['new_pin']??''));
-                $this->e->store->locked('sub:'.$s['id'],function() use($s,$pin) { $s=$this->e->store->get($s['id']); $s['data']['pin_hash']=password_hash($pin,PASSWORD_DEFAULT); $this->e->store->save($s); $this->e->store->audit('pin_reset',$s['id']); });
-                $this->notice='Eyðmerkingarkotan er dagførd. Goym hana væl.'; break;
+                $this->e->changePin($s['id'],(string)($_POST['new_pin']??''));
+                $this->notice='Eyðmerkingarkotan er dagførd. Kanna teldupostin við kotuni.'; break;
         }
     }
     private function paymentResult(array $s): string {
@@ -136,10 +135,10 @@ final class Front {
         return '<div id="bv-payment-result" data-subscription="'.(int)$s['id'].'" data-payment-result="'.esc_attr($state).'" class="bv-result" role="status" aria-live="polite"><h2>'.($state==='paid'?'Títt vaskihald er virkið':'Gjaldsstøða').'</h2><p>'.esc_html($message).'</p><p><a href="'.esc_url(home_url('/?bilvask-hald=1&payment=return')).'">Dagfør gjaldsstøðuna</a></p></div>';
     }
     public function render(): string {
-        if (!Gateway::staging()) return '';
+        if (!Gateway::supported()) return '';
         ob_start(); ?>
-        <section class="bv-sub"><p class="eyebrow">MÁNAÐARHALD · TEST</p><h1>Títt vaskihald</h1>
-        <p class="bv-test-note">Hetta er ein staging-test. Eingin verulig bílegging ella atgongd til vaskihøllina verður stovnað.</p>
+        <section class="bv-sub"><p class="eyebrow">MÁNAÐARHALD<?php if (Gateway::staging()) echo ' · TEST'; ?></p><h1>Títt vaskihald</h1>
+        <?php if (Gateway::staging()) echo '<p class="bv-test-note">Hetta er ein staging-test. Eingin verulig bílegging ella atgongd til vaskihøllina verður stovnað.</p>'; ?>
         <p><a href="<?php echo esc_url(home_url('/solutreytir/')); ?>" target="_blank" rel="noopener noreferrer">Sølutreytir <span aria-label="letur upp í nýggjum vindeyga">↗</span></a></p>
         <?php if ($this->notice) echo '<p class="bv-notice" role="status">'.esc_html($this->notice).'</p>';
         if ($this->signupSent) {
@@ -196,7 +195,7 @@ final class Front {
                 if (!$waiting && $o['state']!=='paid' && $o['data']['end']>time()) echo $this->form('recover','Gjald útistandandi test-gjald','<label class="bv-check"><input type="checkbox" required name="confirm_amount" value="'.(int)$o['data']['amount'].'"> Eg góðkenni hetta gjaldið.</label>');
             }
             if ($d['paid_through'] && !in_array($s['state'],['unverified','ended'],true)) {
-                if (!$waiting) echo $this->form('card','Dagfør gjaldskort í Quickpay TEST');
+                if (!$waiting) echo $this->form('card','Dagfør gjaldskort í Quickpay'.(Gateway::staging()?' TEST':''));
                 if (!$d['end']) echo $this->form('cancel','Vátta uppsøgn','<p>Um tú sigur upp í dag, endar haldið '.esc_html(Rules::local(Rules::cancellationEnd(time())-1)->format('d-m-Y')).'.</p>');
                 echo '<details><summary>Dagfør seks-siffraðu eyðmerkingarkotuna</summary>'.$this->form('reset_pin','Goym nýggja kotu','<label>Nýggj kota<input name="new_pin" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" required></label>').'</details>';
             }
@@ -204,22 +203,22 @@ final class Front {
         <div class="bv-sub-products"><?php foreach (['bronsa','gull','silvur'] as $key) { $p=$this->e->products()[$key]; if (empty($p['active'])) continue; ?>
             <article class="<?php echo $key==='gull'?'featured':''; ?>"><h2><?php echo esc_html($p['name']); ?></h2><p><?php echo esc_html($p['description']); ?></p><strong><?php echo esc_html(number_format($p['price']/100,0,',','.')); ?> kr./mán.</strong><p>Við 25% MVG</p></article>
         <?php } ?></div>
-        <h2>Tekna test-hald</h2><p>Bert góðkendur test-teldupostur kann nýtast. Tú stovnar ikki brúkarakontu.</p>
+        <?php if (Gateway::production() && !Gateway::checkoutEnabled()) { echo '<p>Mánaðarhald verður tøkt skjótt. Set teg í samband við kundatænastuna á +298 716060.</p>'; echo $this->form('request_access','Send trygga slóð',$this->field('email','Teldupostur','email')); echo '</section>'; return ob_get_clean(); } ?>
+        <h2><?php echo Gateway::staging()?'Tekna test-hald':'Tekna hald'; ?></h2><p><?php if (Gateway::staging()) echo 'Bert góðkendur test-teldupostur kann nýtast. '; ?>Tú stovnar ikki brúkarakontu.</p>
         <form method="post" class="bv-signup"><input type="hidden" name="bv_action" value="signup"><input type="hidden" name="bv_csrf" value="<?php echo esc_attr($this->csrf()); ?>">
         <label>Vaskipakki<select name="plan" required><?php foreach ($this->e->products() as $key=>$p) if (!empty($p['active'])) echo '<option '.selected(sanitize_key($_POST['plan']??$_GET['plan']??''),$key,false).' value="'.esc_attr($key).'">'.esc_html($p['name'].' — '.number_format($p['price']/100,2,',','.').' kr./mán.').'</option>'; ?></select></label>
         <?php foreach (['name'=>'Fornavn','surname'=>'Eftirnavn','phone'=>'Telefon','email'=>'Teldupostur','plate'=>'Nummarpláta'] as $key=>$label) {
             // Staff testing reuses the approved recipient without exposing it to public visitors.
-            $default=$key==='email' && current_user_can('bilvask_subscriptions')?get_option('bilvask_sub_test_email',''):'';
+            $default=$key==='email' && Gateway::staging() && current_user_can('bilvask_subscriptions')?get_option('bilvask_sub_test_email',''):'';
             echo $this->field($key,$label,$key==='email'?'email':($key==='phone'?'tel':'text'),sanitize_text_field(wp_unslash($_POST[$key]??$default)));
         } ?>
         <label>Seks-siffrað eyðmerkingarkota<input id="bv-pin" name="pin" pattern="[0-9]{6}" minlength="6" maxlength="6" inputmode="numeric" autocomplete="off" value="<?php $submittedPin=$_POST['pin']??''; echo esc_attr(is_string($submittedPin) && preg_match('/^[0-9]{6}$/D',$submittedPin)?$submittedPin:sprintf('%06d',random_int(0,999999))); ?>" required></label>
-        <p>Kotan er bert til eyðmerking í vaskihøllini — ikki til innritan á netinum. Tú kanst skriva tína egnu.</p>
-        <label class="bv-check"><input type="checkbox" name="pin_saved" <?php checked(!empty($_POST['pin_saved'])); ?> required> Eg havi goymt mína seks-siffraðu kotu.</label>
+        <p>Kotan er bert til eyðmerking í vaskihøllini — ikki til innritan á netinum. Tú kanst skriva tína egnu. Vit senda tær kotuna við telduposti, so tú kanst finna hana aftur.</p>
         <label class="bv-check"><input type="checkbox" name="eligible" <?php checked(!empty($_POST['eligible'])); ?> required> Bilurin er persónbilur ella minni vørubilur, ið hóskar til útgerðina.</label>
-        <details><summary>Les test-treytir</summary><pre><?php echo esc_html(file_get_contents(__DIR__.'/../terms.txt')); ?></pre></details>
-        <label class="bv-check"><input type="checkbox" name="terms" <?php checked(!empty($_POST['terms'])); ?> required> Eg góðkenni test-treytirnar. Fyrsta gjaldið verður lutfalsligt, síðan kalendaramánaðir. Uppsøgn er verandi mánaður + næsti mánaður.</label>
+        <details><summary><?php echo Gateway::staging()?'Les test-treytir':'Les sølutreytir'; ?></summary><pre><?php echo esc_html(Gateway::staging()?file_get_contents(__DIR__.'/../terms.txt'):Gateway::terms()['text']); ?></pre></details>
+        <label class="bv-check"><input type="checkbox" name="terms" <?php checked(!empty($_POST['terms'])); ?> required> Eg góðkenni <?php echo Gateway::staging()?'test-treytirnar':'sølutreytirnar'; ?>. Fyrsta gjaldið verður lutfalsligt, síðan kalendaramánaðir. Uppsøgn er verandi mánaður + næsti mánaður.</label>
         <button class="button" type="submit">Vátta teldupost og sí prís</button></form>
-        <details><summary>Havi longu eitt test-hald</summary><?php echo $this->form('request_access','Send trygga slóð',$this->field('email','Teldupostur','email')); ?></details>
+        <details><summary>Havi longu eitt <?php if (Gateway::staging()) echo 'test-'; ?>hald</summary><?php echo $this->form('request_access','Send trygga slóð',$this->field('email','Teldupostur','email')); ?></details>
         <?php } ?>
         <p>Størri akfør og fyrispurningar: <a href="tel:00298716060">+298 716060</a>. Bilrøkt og flogtænasta verða avtalað við kundatænastuna.</p></section>
         <?php return ob_get_clean();

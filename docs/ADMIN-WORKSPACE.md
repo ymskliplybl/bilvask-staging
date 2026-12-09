@@ -154,3 +154,15 @@ Deployed code cc5ffeb, version 0.2.5. Deployed-code PR CI 46473285980 passed;
 120 local assertions pass including the subsequent test-only commit 783eebc.
 PHP lint and package boundary pass. Rollback uses retained 0.2.2 ZIP; presentation
 filter/options are additive and no migration or mail delivery reconfiguration occurred.
+
+
+## Operational controls — 0.2.14 (prepared 2026-12-09)
+
+Subscription rows offer Umsit hald and open the selected detail panel. Customer details permit first/surname, phone, number plate and staff notes; validated email and financial agreement fields are preserved. Kundatænasta exposes direct nonce-protected completion forms for key handover (non-secret reference required) and pending physical enable/disable tasks. Existing canonical Admin handlers retain staff/time audit and payment/physical-key separation. Installed and live-tested on Simply staging: customer edit/save/restore and artificial #77 handover completion verified, financial state preserved, staff audit recorded. Physical enable/disable tasks are adapter-tested only; see RELEASE-STATE.md.
+
+
+## Operational UX — 0.2.15 (staging, 2026-12-09)
+
+Selected records group customer edits, key operations and agreement/payments; shared Faroese state labels and responsive mobile list cards keep staff actions readable. Validation retains entered customer edits. Physical-key task requests require a reason and completed handover; pending tasks cannot be replaced. Enable is limited to canonical active agreements with no expired cancellation end and is rechecked on completion. Hidden expected action prevents stale forms from completing a different task. Requests and completions use the existing capability, nonce, subscription lock and audit.
+
+Artificial #77 was manually tested through disable request → Customer Service completion → enable request → Customer Service completion. Subscription active and order #83 paid 13.30 DKK / one attempt remained unchanged after each. No physical hardware was operated. This supersedes 0.2.14's adapter-only key-task limitation; automatic engine-generated tasks/scheduler acceptance remain separate. See RELEASE-STATE.md for exact evidence and artifact.

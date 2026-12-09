@@ -5,6 +5,7 @@ final class Engine {
     public static bool $sendingPrivateMail=false;
     public Store $store;
     public Gateway $gateway;
+    private bool $verifyTestAuthorization=false;
     public function __construct() { $this->store=new Store(); $this->gateway=new Gateway(); }
     public function products(): array { return get_option('bilvask_sub_products',[
         'bronsa'=>['name'=>'Bronsa','price'=>29900,'active'=>true,'description'=>'Ein góð og bílig loysn'],
@@ -32,6 +33,7 @@ final class Engine {
         return $this->store->locked('token:'.hash('sha256',$raw),function() use($raw,$purpose) {
             $r=$this->store->find('token',hash('sha256',$raw));
             if (!$r || $r['state']!=='unused' || $r['data']['purpose']!==$purpose || $r['data']['expires']<=time()) throw new \RuntimeException('Slóðin er útgingin. Bið um eina nýggja.');
+            $owner=$this->store->get($r['owner']); if (!$owner || !Gateway::owns($owner)) throw new \RuntimeException('Link environment mismatch.');
             $r['state']='used'; $this->store->save($r); return $r['owner'];
         });
     }
@@ -42,14 +44,14 @@ final class Engine {
     }
     /** Old links identify only where to email a new link; they never grant a session. */
     public function renewLink(string $raw,string $purpose): void {
-        if (!Gateway::staging()) throw new \DomainException('Staging only.');
+        if (!Gateway::supported()) throw new \DomainException('Unsupported environment.');
         $this->rate('link_recovery_ip:'.($_SERVER['REMOTE_ADDR']??''),8);
         if (!in_array($purpose,['verify','access'],true) || !preg_match('/^[a-f0-9]{64}$/D',$raw)) return;
         $r=$this->store->find('token',hash('sha256',$raw));
         if (!$r || $r['data']['purpose']!==$purpose) return;
         $this->store->locked('sub:'.$r['owner'],function() use($r) {
             $s=$this->store->get($r['owner']);
-            if (!$s || $s['kind']!=='subscription' || strtolower($s['data']['email'])!==strtolower(get_option('bilvask_sub_test_email',''))) return;
+            if (!$s || $s['kind']!=='subscription' || !Gateway::recipientAllowed($s['data']['email']) || !Gateway::owns($s)) return;
             $this->rate('link_recovery_sub:'.$s['id'],3);
             $next=$s['state']==='unverified'?'verify':'access';
             $link=home_url('/?bilvask-hald=1&'.$next.'='.$this->token($s['id'],$next));
@@ -68,14 +70,14 @@ final class Engine {
         if (!is_string($raw) || !preg_match('/^[a-f0-9]{64}$/D',$raw)) return null;
         $r=$this->store->find('token',hash('sha256',$raw));
         if (!$r || $r['data']['purpose']!=='session' || $r['data']['expires']<=time()) return null;
-        return $this->store->get($r['owner']);
+        $s=$this->store->get($r['owner']); return $s && Gateway::owns($s)?$s:null;
     }
     public function email(int $owner,string $event,string $subject,string $body,bool $admin=false): void {
-        $s=$this->store->get($owner); if (!$s) return;
-        $to=$admin?get_option('bilvask_sub_admin',get_option('admin_email')):$s['data']['email'];
-        $allowed=get_option('bilvask_sub_test_email','');
-        if (!$allowed || strtolower($to)!==strtolower($allowed)) {
-            // Test recipients must be explicitly allowlisted, including internal alerts.
+        $s=$this->store->get($owner); if (!$s || !Gateway::owns($s)) return;
+        $to=$admin?get_option(Gateway::option('admin'),Gateway::production()?'info@bilvask.fo':get_option('admin_email')):$s['data']['email'];
+        $allowed=$admin?get_option(Gateway::option('admin'),''):($s['data']['email']??'');
+        if (!is_email($allowed) || strtolower($to)!==strtolower($allowed) || !$admin && !Gateway::recipientAllowed($to)) {
+            // Customer tests and Admin alerts each use their explicitly configured recipient.
             $this->store->audit('mail_blocked_test_recipient',$owner,['event'=>$event]); return;
         }
         $ref=$owner.':'.$event;
@@ -87,38 +89,55 @@ final class Engine {
         $plainBody=$body;
         $alternate=static function($mailer) use($plainBody): void { $mailer->AltBody=$plainBody; };
         add_action('phpmailer_init',$alternate);
-        try { $ok=wp_mail($to,'[BILVASK TEST] '.$subject,MailTemplates::html($event,$subject,$body),['Content-Type: text/html; charset=UTF-8']); }
+        try { $ok=wp_mail($to,(Gateway::staging()?'[BILVASK TEST] ':'').$subject,MailTemplates::html($event,$subject,$body),['Content-Type: text/html; charset=UTF-8']); }
         finally { remove_action('phpmailer_init',$alternate); self::$sendingPrivateMail=false; }
         $m['state']=$ok?'transport_accepted':'failed'; $this->store->save($m);
     }
     public function accessBody(int $owner): string {
-        return "\nUmsit títt hald: ".home_url('/?bilvask-hald=1&access='.$this->token($owner,'access'))."\nTelefon: +298 716060\nTEST — eingin verulig atgongd til vaskihøllina.\n";
+        return "\nUmsit títt hald: ".home_url('/?bilvask-hald=1&access='.$this->token($owner,'access'))."\nTelefon: +298 716060\n".(Gateway::staging()?"TEST — eingin verulig atgongd til vaskihøllina.\n":"");
     }
     public function signup(array $input): array {
+        if (!Gateway::supported() || Gateway::production() && !Gateway::checkoutEnabled()) throw new \DomainException('Checkout is not enabled.');
         $this->rate('signup:'.($_SERVER['REMOTE_ADDR']??''));
         $email=sanitize_email($input['email']??'');
-        if (!is_email($email) || strtolower($email)!==strtolower(get_option('bilvask_sub_test_email',''))) throw new \DomainException('Bert góðkendur test-teldupostur kann nýtast í staging.');
+        if (!Gateway::recipientAllowed($email)) throw new \DomainException(Gateway::staging()?'Bert góðkendur test-teldupostur kann nýtast í staging.':'Skriva ein gildan teldupost.');
         $plan=sanitize_key($input['plan']??''); $product=$this->products()[$plan]??null;
         if (!$product || empty($product['active'])) throw new \DomainException('Vel ein virknan vaskipakka.');
         $d=['plan'=>$plan,'name'=>sanitize_text_field($input['name']??''),'surname'=>sanitize_text_field($input['surname']??''),
             'phone'=>sanitize_text_field($input['phone']??''),'email'=>$email,'plate'=>strtoupper(preg_replace('/[^a-z0-9]/i','',$input['plate']??'')),
-            'pin_hash'=>password_hash(Rules::pin($input['pin']??''),PASSWORD_DEFAULT),'product'=>$product,'base'=>$product['price'],
+            'pin_hash'=>password_hash($pin=Rules::pin($input['pin']??''),PASSWORD_DEFAULT),'product'=>$product,'base'=>$product['price'],
             'quote'=>Rules::quote($product['price'],time(),$this->percent($plan,'new',time())),
-            'terms_version'=>'2026-11-30-test-draft','created'=>time(),'paid_through'=>0,'next_due'=>0,'handover'=>'not_due','key_action'=>'none','end'=>0];
+            'terms_version'=>Gateway::production()?Gateway::terms()['version']:'2026-11-30-test-draft','created'=>time(),'paid_through'=>0,'next_due'=>0,'handover'=>'not_due','key_action'=>'none','end'=>0];
         foreach (['name','surname','phone','plate'] as $field) if (strlen($d[$field])<1 || strlen($d[$field])>100) throw new \DomainException('Fyll út allar kravdar upplýsingar.');
-        if (empty($input['eligible']) || empty($input['terms']) || empty($input['pin_saved'])) throw new \DomainException('Vátta bil, treytir og at kotan er goymd.');
-        // Never persist or send plaintext PIN.
+        if (empty($input['eligible']) || empty($input['terms'])) throw new \DomainException('Vátta bil og treytir.');
+        $d['environment']=Gateway::production()?'production':'staging'; $d['origin']=Gateway::origin(); $d['merchant_id']=Gateway::secret('merchant_id');
+        if (Gateway::production()) $d['terms_text']=Gateway::terms()['text'];
+        // Keep only the PIN hash; email the submitted identification code for customer reference.
         $s=$this->store->create('subscription','bs'.bin2hex(random_bytes(8)),'unverified',$d);
         $link=home_url('/?bilvask-hald=1&verify='.$this->token($s['id'],'verify'));
-        $this->email($s['id'],'verify','Vátta tín teldupost',"TEST\nVátta teldupostin og halt fram við tekningini:\n$link\nSlóðin er galdandi í í mesta lagi 24 tímar.");
+        $this->email($s['id'],'verify','Vátta tín teldupost',(Gateway::staging()?"TEST\n":"")."Vátta teldupostin og halt fram við tekningini:\n$link\nSlóðin er galdandi í í mesta lagi 24 tímar."."\n\n".$this->identificationBody($pin));
         $this->store->audit('signup_created',$s['id']); return $s;
     }
+    public function identificationBody(string $pin): string {
+        return "Tín eyðmerkingarkota: ".Rules::pin($pin)."\nKotan er bert til eyðmerking í vaskihøllini — ikki til innritan á netinum. Tú finnur hana aftur í hesum teldupostinum.";
+    }
+    public function changePin(int $id,string $pin): void {
+        $pin=Rules::pin($pin);
+        $this->rate('pin_change:'.$id,6);
+        $this->store->locked('sub:'.$id,function() use($id,$pin) {
+            $s=$this->store->get($id); if ($s) Gateway::assertOwns($s);
+            if (!$s || $s['kind']!=='subscription') throw new \DomainException('Hald ikki funnið.');
+            $s['data']['pin_hash']=password_hash($pin,PASSWORD_DEFAULT);
+            $this->store->save($s); $this->store->audit('pin_reset',$id);
+            $this->email($id,'pin:'.bin2hex(random_bytes(8)),'Tín eyðmerkingarkota er dagførd',$this->identificationBody($pin));
+        });
+    }
     public function resendVerification(int $id): void {
-        if (!Gateway::staging()) throw new \DomainException('Staging only.');
+        if (!Gateway::supported()) throw new \DomainException('Unsupported environment.');
         $this->store->locked('sub:'.$id,function() use($id) {
-            $s=$this->store->get($id);
+            $s=$this->store->get($id); if ($s) Gateway::assertOwns($s);
             if (!$s || $s['kind']!=='subscription' || $s['state']!=='unverified') throw new \DomainException('Only unverified subscriptions can receive verification mail.');
-            if (strtolower($s['data']['email'])!==strtolower(get_option('bilvask_sub_test_email',''))) throw new \DomainException('Recipient is not the approved test mailbox.');
+            if (!Gateway::recipientAllowed($s['data']['email']) || !Gateway::owns($s)) throw new \DomainException('Recipient is not the approved test mailbox.');
             $this->rate('resend_verify:'.$id,3);
             $link=home_url('/?bilvask-hald=1&verify='.$this->token($id,'verify'));
             $this->email($id,'verify:'.bin2hex(random_bytes(8)),'Vátta tín teldupost',"Vaskipakki: ".$s['data']['product']['name']."\nNummarpláta: ".$s['data']['plate']."\n\nVátta teldupostin og halt fram við tekningini:\n$link\n\nSlóðin er galdandi í í mesta lagi 24 tímar. Einki gjald er tikið enn.");
@@ -127,7 +146,7 @@ final class Engine {
     }
     public function authorize(int $id,bool $replace=false): string {
         return $this->store->locked('sub:'.$id,function() use($id,$replace) {
-            $s=$this->store->get($id); $d=&$s['data'];
+            $s=$this->store->get($id); if ($s) Gateway::assertOwns($s); $d=&$s['data'];
             if (!$replace && in_array($s['state'],['active','cancellation_scheduled'],true) && $d['paid_through']>time()) return home_url('/?bilvask-hald=1&payment=return');
             if (!$replace && !in_array($s['state'],['verified','pending_auth'],true)) throw new \DomainException('Tekningin kann ikki gjaldast í hesi støðu.');
             if (!$replace && $d['quote']['expires']<=time()) throw new \DomainException('Prísdømið er útgingið. Vátta dagførdan prís fyrst.');
@@ -139,7 +158,7 @@ final class Engine {
                 $ref=$replace?'br'.bin2hex(random_bytes(8)):$s['ref'];
                 $d[$replace?'replacement_ref':'auth_ref']=$ref;
                 $d[$replace?'replacement_intent':'auth_intent']=time(); $this->store->save($s);
-                $p=$this->gateway->request('/subscriptions','POST',['order_id'=>$ref,'currency'=>'DKK','description'=>'Bilvask TEST '.$d['product']['name']]);
+                $p=$this->gateway->request('/subscriptions','POST',['order_id'=>$ref,'currency'=>'DKK','description'=>'Bilvask '.(Gateway::staging()?'TEST ':'').$d['product']['name']]);
                 if (($p['order_id']??'')!==$ref || (string)($p['merchant_id']??'')!==Gateway::secret('merchant_id') || empty($p['id'])) throw new \RuntimeException('Provider authorization identity mismatch.');
                 $d[$field]=(int)$p['id']; $s['state']=$replace?$s['state']:'pending_auth'; $this->store->save($s);
             }
@@ -148,7 +167,7 @@ final class Engine {
     }
     public function requote(int $id): void {
         $this->store->locked('sub:'.$id,function() use($id) {
-            $s=$this->store->get($id);
+            $s=$this->store->get($id); if ($s) Gateway::assertOwns($s);
             if ($s['data']['paid_through'] || $this->store->list('order',$id)) throw new \DomainException('Gjald er longu sent. Admin má kanna støðuna.');
             $p=$this->products()[$s['data']['plan']];
             if (empty($p['active'])) throw new \DomainException('Pakka ikki tøkur.');
@@ -163,8 +182,9 @@ final class Engine {
             $s=$this->store->find('subscription',$ref);
             if (!$s) foreach ($this->store->list('subscription') as $candidate) if (($candidate['data']['replacement_ref']??'')===$ref) { $s=$candidate; break; }
             if (!$s) throw new \DomainException('Unknown subscription.');
+            Gateway::assertOwns($s);
             $this->store->locked('sub:'.$s['id'],function() use($s,$p,$ref) {
-                $s=$this->store->get($s['id']); $this->gateway->validate($p,$ref,'Subscription');
+                $s=$this->store->get($s['id']); Gateway::assertOwns($s); $this->gateway->validate($p,$ref,'Subscription');
                 if (empty($p['accepted']) || !empty($p['operations']) && end($p['operations'])['pending']) return;
                 $replace=($s['data']['replacement_ref']??'')===$ref;
                 $expected=$replace?($s['data']['replacement_id']??0):($s['data']['gateway_id']??0);
@@ -184,19 +204,28 @@ final class Engine {
         $this->store->locked('sub:'.$a['owner'],function() use($a,$p) { $this->apply($this->store->get($a['id']),$p); });
     }
     public function initial(array $s): void {
+        Gateway::assertOwns($s);
         if (empty($s['data']['authorized']) || $s['data']['quote']['expires']<=time()) return;
         $q=$s['data']['quote'];
         $order=$this->store->find('order',$s['id'].':'.$q['key']);
-        if (!$order) $order=$this->store->create('order',$s['id'].':'.$q['key'],'unpaid',$q+['initial'=>true,'due'=>time(),'consumed'=>0,'attempts'=>0,'currency'=>'DKK','terms'=>$s['data']['terms_version'],'product'=>$s['data']['product']],$s['id']);
+        if (!$order) $order=$this->store->create('order',$s['id'].':'.$q['key'],'unpaid',$q+['initial'=>true,'due'=>time(),'consumed'=>0,'attempts'=>0,'currency'=>'DKK','terms'=>$s['data']['terms_version'],'product'=>$s['data']['product'],'terms_text'=>$s['data']['terms_text']??''],$s['id']);
         if (!$order['data']['attempts']) $this->charge($s,$order);
     }
     public function charge(array $s,array $order): void {
+        Gateway::assertOwns($s);
+        if (Gateway::production() && !Gateway::liveEnabled()) throw new \RuntimeException('Live payments disabled.');
         if ($order['state']==='paid' || $order['data']['amount']<1 || ($s['data']['end'] && $s['data']['end']<=time())) return;
         foreach ($this->store->list('attempt',$s['id']) as $a) if ($a['data']['order']===$order['id'] && in_array($a['state'],['sending','uncertain','pending','authorized'],true)) return;
         $ref='bt'.bin2hex(random_bytes(8));
         $a=$this->store->create('attempt',$ref,'sending',['order'=>$order['id'],'amount'=>$order['data']['amount'],'gateway_subscription'=>$s['data']['gateway_id'],'at'=>time()],$s['id']);
         $order['data']['attempts']++; $order['data']['last_attempt']=time(); $this->store->save($order);
         try {
+            if ($this->verifyTestAuthorization || Gateway::production()) {
+                $authorization=$this->gateway->request('/subscriptions/'.$s['data']['gateway_id']);
+                $this->gateway->validate($authorization,$s['data']['auth_ref']??$s['ref'],'Subscription');
+                if ((int)($authorization['id']??0)!==(int)$s['data']['gateway_id']) throw new \RuntimeException('Authorization ID mismatch.');
+                if (empty($authorization['accepted'])) throw new \RuntimeException('Accepted authorization required.');
+            }
             $p=$this->gateway->request('/subscriptions/'.$s['data']['gateway_id'].'/recurring','POST',['order_id'=>$ref,'amount'=>$order['data']['amount'],'auto_capture'=>true]);
             $this->apply($a,$p);
         } catch (\Throwable $e) {
@@ -208,10 +237,10 @@ final class Engine {
     }
     public function apply(array $a,array $p): void {
         $this->gateway->validate($p,$a['ref']);
-        $o=$this->store->get($a['data']['order']); $s=$this->store->get($a['owner']);
+        $o=$this->store->get($a['data']['order']); $s=$this->store->get($a['owner']); Gateway::assertOwns($s);
         if (!empty($a['data']['provider_id']) && (int)$a['data']['provider_id']!==(int)$p['id']) throw new \RuntimeException('Payment reference mismatch.');
         $a['data']['provider_id']=(int)$p['id'];
-        foreach ($p['operations']??[] as $op) if (in_array($op['type']??'',['authorize','capture'],true) && (int)($op['amount']??-1)!==$o['data']['amount']) throw new \RuntimeException('Payment amount mismatch.');
+        foreach ($p['operations']??[] as $op) if (in_array($op['type']??'',['authorize','capture','recurring'],true) && (int)($op['amount']??-1)!==$o['data']['amount']) throw new \RuntimeException('Payment amount mismatch.');
         $captured=Rules::captured($p);
         if ($captured>$o['data']['amount']) throw new \RuntimeException('Overpayment requires review.');
         if ($captured===$o['data']['amount']) {
@@ -234,10 +263,11 @@ final class Engine {
             $body=$s['data']['product']['name'].' · '.$s['data']['plate']."\n".number_format($o['data']['amount']/100,2,',','.')." DKK við 25% MVG (MVG ".number_format($o['data']['vat']/100,2,',','.').")\nFrá ".Rules::local($o['data']['coverage_start'])->format('d-m-Y').' til '.Rules::local($o['data']['end']-1)->format('d-m-Y')."\nBílegging: ".$o['id']."\nNæsta vanliga mánaðargjald: ".number_format($s['data']['base']/100,2,',','.')." kr. tann ".Rules::local($o['data']['end'])->format('d-m-Y')."\n";
             if ($o['data']['initial']) {
                 $body.="Tú kanst heinta tín talgilduga lykil í móttøkuni í Vaskihøllini. Minst til at goyma teldupostin við innritan, og tínari 6-tals kotu\nInnritan er trygga slóðin, ikki eitt loyniorð.\n";
+                if (!empty($o['data']['terms_text'])) $body.="Galdandi sølutreytir (".$o['data']['terms']."):\n".$o['data']['terms_text']."\n\n";
                 $body.="Uppsøgn: verandi mánaður og næsti mánaður.\nPrísir eru við 25% MVG.\nSølutreytir: ".home_url('/solutreytir/')."\n";
             }
             $this->email($s['id'],'receipt:'.$o['id'],$o['data']['initial']?'Títt hald hjá Bilvask.fo er virkið':'Gjaldsváttan',$body.$this->accessBody($s['id']));
-            if ($o['data']['initial']) $this->email($s['id'],'handover','Pending Customer Service',"Paid TEST order ".$o['id']."\n".$s['data']['name'].' '.$s['data']['surname']."\n".$s['data']['phone']."\n".$s['data']['email']."\n".$s['data']['plate']."\n".admin_url('admin.php?page=bilvask-subscriptions'),true);
+            if ($o['data']['initial']) $this->email($s['id'],'handover','Pending Customer Service',"Paid ".(Gateway::staging()?"TEST ":"")."order ".$o['id']."\n".$s['data']['name'].' '.$s['data']['surname']."\n".$s['data']['phone']."\n".$s['data']['email']."\n".$s['data']['plate']."\n".admin_url('admin.php?page=bilvask-subscriptions'),true);
             return;
         }
         if ($a['state']==='captured' || $o['state']==='paid') return; // stale callback cannot reverse payment
@@ -245,7 +275,7 @@ final class Engine {
         foreach ($p['operations']??[] as $op) {
             if (!empty($op['pending'])) $pending=true;
             elseif (($op['type']??'')==='authorize' && ($op['qp_status_code']??'')==='20000') $authorized=true;
-            elseif (in_array($op['type']??'',['authorize','capture'],true) && ($op['qp_status_code']??'')!=='20000') $failed=true;
+            elseif (in_array($op['type']??'',['authorize','capture','recurring'],true) && ($op['qp_status_code']??'')!=='20000') $failed=true;
         }
         if ($pending) $a['state']='pending';
         elseif ($failed) { $a['state']='failed'; $a['data']['retry_allowed']=Rules::retryAllowed($p); }
@@ -283,7 +313,7 @@ final class Engine {
     }
     public function cancel(int $id): void {
         $this->store->locked('sub:'.$id,function() use($id) {
-            $s=$this->store->get($id); if ($s['data']['end']) return;
+            $s=$this->store->get($id); if ($s) Gateway::assertOwns($s); if ($s['data']['end']) return;
             $s['data']['end']=Rules::cancellationEnd(time()); $s['data']['cancelled_at']=time();
             if ($s['state']==='active') $s['state']='cancellation_scheduled';
             $this->store->save($s); $this->store->audit('cancellation_requested',$id);
@@ -292,7 +322,7 @@ final class Engine {
     }
     public function acceptRestart(int $id): void {
         $this->store->locked('sub:'.$id,function() use($id) {
-            $s=$this->store->get($id); $offer=$s['data']['restart_offer']??null;
+            $s=$this->store->get($id); if ($s) Gateway::assertOwns($s); $offer=$s['data']['restart_offer']??null;
             if ($s['state']!=='suspended' || !$offer || $offer['expires']<=time() || $offer['end']<=time() || ($s['data']['end'] && $s['data']['end']<=time()) || empty($s['data']['authorized'])) throw new \DomainException('Uppskotið skal dagførast av kundatænastuni.');
             $ref=$id.':'.$offer['key'];
             $o=$this->store->find('order',$ref);
@@ -300,23 +330,25 @@ final class Engine {
             $this->charge($s,$o);
         });
     }
-    public function tick(): void {
-        if (!Gateway::staging()) throw new \RuntimeException('Staging only.');
-        $this->store->locked('scheduler',function() {
-            $cursor=(int)get_option('bilvask_sub_cursor',0); $started=time(); $errors=0;
+    public function tick(bool $verifyTestAuthorization=false): void {
+        if (!Gateway::supported() || Gateway::production() && !Gateway::liveEnabled()) throw new \RuntimeException('Billing disabled for this environment.');
+        $this->verifyTestAuthorization=$verifyTestAuthorization;
+        try { $this->store->locked('scheduler',function() {
+            $cursor=(int)get_option(Gateway::option('cursor'),0); $started=time(); $errors=0;
             $batch=$this->store->page('subscription',$cursor,50);
             foreach ($batch as $candidate) {
-                try { $this->store->locked('sub:'.$candidate['id'],function() use($candidate) { $this->process($this->store->get($candidate['id'])); }); }
+                try { $this->store->locked('sub:'.$candidate['id'],function() use($candidate) { $record=$this->store->get($candidate['id']); if (empty($record['data']['qa_frozen'])) $this->process($record); }); }
                 catch (\Throwable $e) { $errors++; $this->store->audit('scheduler_review',$candidate['id']); }
-                $cursor=$candidate['id']; update_option('bilvask_sub_cursor',$cursor,false);
+                $cursor=$candidate['id']; update_option(Gateway::option('cursor'),$cursor,false);
                 if (time()-$started>=20) break;
             }
-            if (!$batch || (count($batch)<50 && $cursor===end($batch)['id'])) update_option('bilvask_sub_cursor',0,false);
-            update_option('bilvask_sub_scheduler_errors',$errors,false);
-            update_option('bilvask_sub_last_run',time(),false);
-        });
+            if (!$batch || (count($batch)<50 && $cursor===end($batch)['id'])) update_option(Gateway::option('cursor'),0,false);
+            update_option(Gateway::option('scheduler_errors'),$errors,false);
+            update_option(Gateway::option('last_run'),time(),false);
+        }); } finally { $this->verifyTestAuthorization=false; }
     }
     public function process(array $s): void {
+        if (!Gateway::owns($s) || Gateway::production() && !Gateway::liveEnabled()) return;
         $now=time();
         foreach ($this->store->list('attempt',$s['id']) as $a) if (in_array($a['state'],['sending','uncertain','pending','authorized'],true)) {
             try { $this->reconcile($a); }
@@ -325,7 +357,7 @@ final class Engine {
                 $this->store->audit('reconciliation_pending',$s['id'],['attempt'=>$a['id']]);
             }
         }
-        $s=$this->store->get($s['id']);
+        $s=$this->store->get($s['id']); Gateway::assertOwns($s);
         if ($s['data']['end'] && $s['data']['end']<=$now) {
             if ($s['state']!=='ended') { $s['state']='ended'; $s['data']['key_action']='disable_pending'; $this->store->save($s); $this->email($s['id'],'ended','Haldið er endað','Kundatænastan avgreiðir lykilin manuelt.'); }
             return;
