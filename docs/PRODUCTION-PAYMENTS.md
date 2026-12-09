@@ -1,7 +1,7 @@
 # Production payment candidate — 0.3.0
 
-Prepared 9 December 2026. **Local candidate only; not installed on staging or production.**
-Hosted staging remains 0.2.20 with its current Quickpay credentials and test mode.
+Updated 9 December 2026. **0.3.0 installed and test-accepted on staging; production untouched.**
+Hosted staging runs 0.3.0 with its current Quickpay credentials and test mode. #202 checkout and controlled January renewal passed; see RELEASE-STATE.md.
 Production untouched. No real-money request, account change or publication was performed.
 Use the existing Quickpay merchant initially, as Tron instructed; no new account is required for this candidate.
 

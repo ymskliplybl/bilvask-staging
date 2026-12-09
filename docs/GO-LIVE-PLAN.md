@@ -1,6 +1,6 @@
 # Bilvask.fo release preparation — 9 December 2026
 
-Status: HOLD — release preparation documented; current staging build is not production-ready.
+Status: HOLD — 0.3.0 test-accepted on staging; live activation, final manual setup and migration remain unexecuted. Current owner-directed section at the end supersedes historical preparation items.
 Target: https://bilvask.fo/. Production untouched. No publishing, cloning, live configuration, live payments or production cron changes authorized until Tron explicitly approves a concrete release.
 
 ## Owner decisions and inputs
