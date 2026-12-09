@@ -11,7 +11,7 @@ add_action('after_setup_theme', function () {
 });
 add_filter('body_class', function ($classes) { $classes[]='bilvask-site'; return $classes; });
 add_action('wp_enqueue_scripts', function () {
-    wp_enqueue_style('bilvask-design', get_stylesheet_directory_uri().'/design.css', [], '1.1.0');
+    wp_enqueue_style('bilvask-design', get_stylesheet_directory_uri().'/design.css', [], (string) filemtime(get_stylesheet_directory().'/design.css'));
     wp_add_inline_style('bilvask-design', bilvask_asset_variables());
     wp_enqueue_script('bilvask-presentation',get_stylesheet_directory_uri().'/presentation.js', [], '1.1.0',true);
     wp_add_inline_script('bilvask-presentation','window.bilvaskPresentation='.wp_json_encode(['logo'=>bilvask_asset_url('bilvask-logo.png'),'fleet'=>is_page('floti'),'home'=>home_url('/'),'front'=>is_front_page()]).';','before');

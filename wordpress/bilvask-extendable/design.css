@@ -318,7 +318,7 @@ body[data-page=fleet] .service .button{font-size:11px;padding:10px 13px}
 .product-fleet-link a{color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1150px){.product-content{padding-inline:25px}.product-tagline{font-size:17px}.product-features li{font-size:16px;padding-left:31px}.product-features li:before{width:21px;height:21px;font-size:14px}.product-prices{gap:13px}.product-prices>div+div{padding-left:13px}.product-prices small{font-size:11px}.product-prices span{font-size:12px}.product-art{height:140px}.is-recommended .product-art{height:150px}.product-badge{font-size:15px;padding:9px 20px}.product-content>.button{font-size:17px;min-height:55px}.is-recommended .product-content>.button{font-size:18px}}
 @media(min-width:701px) and (max-width:900px){.wash-products{gap:15px;grid-template-columns:1fr 1.05fr 1fr}.product-content{padding-inline:16px}.product-content h3{font-size:35px}.product-tagline{font-size:14px}.product-features li{font-size:13px;padding-left:26px}.product-features li:before{width:18px;height:18px;font-size:12px}.product-prices{gap:8px}.product-prices>div+div{padding-left:8px}.product-prices strong{font-size:28px}.product-prices small{font-size:9px}.product-prices span{font-size:10px}.product-content>.button,.is-recommended .product-content>.button{font-size:15px}.product-art{height:110px}.is-recommended .product-art{height:120px}}
-@media(max-width:700px){.product-section>.wrap{width:90%;padding-block:45px 35px}.product-section:before{background-size:auto 430px;background-position:center 110px}.product-section .section-heading{margin-bottom:42px}.product-section .section-heading h2{font-size:35px;letter-spacing:-1.5px}.product-section .section-heading .eyebrow{font-size:11px}.product-section .section-heading>p{font-size:14px;line-height:1.7}.wash-products{grid-template-columns:1fr;gap:34px;max-width:460px;margin-inline:auto}.wash-product{margin-top:0}.wash-product.is-recommended{transform:none;margin-bottom:0;margin-top:8px}.product-content{padding:0 27px 26px}.product-content h3{font-size:43px}.product-tagline{font-size:18px}.product-art{height:150px}.is-recommended .product-art{height:158px}.product-features{margin-bottom:20px}.product-features li{font-size:16px;line-height:1.5;padding-left:32px;margin-bottom:9px}.product-features li:before{width:22px;height:22px;font-size:15px}.product-prices{gap:15px;margin-bottom:22px}.product-prices>div+div{padding-left:15px}.product-prices strong{font-size:38px}.product-prices small{font-size:12px}.product-prices span{font-size:13px}.product-content>.button,.is-recommended .product-content>.button{font-size:18px;min-height:56px}.product-badge{font-size:16px}.product-preview-note{font-size:10px}}
+@media(max-width:900px){.product-section>.wrap{width:90%;padding-block:45px 35px}.product-section:before{background-size:auto 430px;background-position:center 110px}.product-section .section-heading{margin-bottom:42px}.product-section .section-heading h2{font-size:35px;letter-spacing:-1.5px}.product-section .section-heading .eyebrow{font-size:11px}.product-section .section-heading>p{font-size:14px;line-height:1.7}.wash-products{grid-template-columns:1fr;gap:34px;max-width:460px;margin-inline:auto}.wash-product{margin-top:0}.wash-product.is-recommended{transform:none;margin-bottom:0;margin-top:8px}.product-content{padding:0 27px 26px}.product-content h3{font-size:43px}.product-tagline{font-size:18px}.product-art{height:150px}.is-recommended .product-art{height:158px}.product-features{margin-bottom:20px}.product-features li{font-size:16px;line-height:1.5;padding-left:32px;margin-bottom:9px}.product-features li:before{width:22px;height:22px;font-size:15px}.product-prices{gap:15px;margin-bottom:22px}.product-prices>div+div{padding-left:15px}.product-prices strong{font-size:38px}.product-prices small{font-size:12px}.product-prices span{font-size:13px}.product-content>.button,.is-recommended .product-content>.button{font-size:18px;min-height:56px}.product-badge{font-size:16px}.product-preview-note{font-size:10px}}
 
 /* Adapt the original design system to native WordPress block wrappers. */
 .wp-site-blocks{padding:0}.wp-site-blocks>*{margin-block:0}.wp-block-post-content>*{margin-block:0}
@@ -375,3 +375,51 @@ body.page-template-page-bilvask:has(.fleet-hero) .services{grid-template-columns
 .bilvask-document h2{font:700 clamp(23px,3vw,32px)/1.25 'DM Sans',sans-serif;margin-top:32px;margin-bottom:16px}
 .bilvask-document nav{display:block;font-size:inherit}.bilvask-document a:not(.button){color:#235e46;text-decoration:underline}
 .bilvask-document p,.bilvask-document li{line-height:1.8}.bilvask-document [id]{scroll-margin-top:32px}
+
+/* Readable supporting copy and stable section spacing, December 2026. */
+.preview-bar{font-size:12px;line-height:1.6;padding-block:10px}
+.hero-banner .eyebrow,.travel-copy .eyebrow,.enquiry .eyebrow,.light .eyebrow,.pricing-section .eyebrow{font-size:12px;line-height:1.6;letter-spacing:1.2px}
+.light .section-heading>p,.pricing-section .section-heading>p,.service p,.enquiry-intro>p,.travel-copy>p,.fleet-hero p{font-size:16px;line-height:1.75}
+.travel-copy>.travel-note{font-size:14px;line-height:1.7}
+.travel-benefits{flex-wrap:wrap;gap:16px 20px}
+.travel-benefits li{font-size:14px;line-height:1.5;max-width:none}
+.included-grid p,.fleet-steps p{font-size:15px;line-height:1.7}
+.service .button,.calculator>.button{font-size:15px;min-height:48px;white-space:normal;text-align:center}
+.product-preview-note,.product-fleet-link,.fine-print,.price-note,.wp-block-table figcaption{font-size:14px;line-height:1.7}
+.enquiry{column-gap:8%;row-gap:36px}
+.enquiry .draft-note{padding:22px;gap:14px;margin-top:24px}
+.draft-note p{font-size:14px;line-height:1.75}
+.draft-note>.bv-inline{flex:0 0 16px;color:#235e65}
+.enquiry label,.calculator label,.calculator legend{font-size:14px;line-height:1.5}
+.enquiry input,.enquiry select,.enquiry textarea,.calculator input[type=number]{font-size:16px;line-height:1.5;min-height:48px}
+.enquiry .field small,.calculator-result>span,.range-limits{font-size:14px;line-height:1.6}
+.enquiry .estimate{font-size:15px;line-height:1.75;padding-block:24px}
+.enquiry form .button{font-size:16px;min-height:50px;white-space:normal;text-align:center}
+.enquiry form .button+.button{margin-top:12px}
+.enquiry .clear-draft{font-size:14px;min-height:44px;margin-top:24px;line-height:1.5}
+.contact h3{font-size:17px;line-height:1.4}
+.contact p{font-size:16px;line-height:1.75}
+.contact .text-link{font-size:15px;line-height:1.6}
+.footer-content p,.footer-content small,.footer-content .bv-link:last-child a{font-size:14px;line-height:1.6}
+@media(max-width:767px){
+  .mobile-bottom-nav>a,.mobile-bottom-nav>button{font-size:13px}
+  .cky-btn-revisit-wrapper.cky-revisit-bottom-left{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:650px){
+  .travel-copy{padding-bottom:255px}
+  .travel-copy .travel-benefits{display:grid;grid-template-columns:1fr;gap:14px;margin-block:28px 24px}
+  .travel-benefits li{max-width:none}
+  .travel-copy>.travel-note{margin-top:0}
+  .enquiry{row-gap:32px;padding-bottom:56px}
+  .enquiry .draft-note{padding:20px}
+  .enquiry form{padding:24px 20px}
+  .enquiry form .button{width:100%}
+  .contact{padding-top:56px}
+  .included-grid{grid-template-columns:1fr}
+}
+.price-card th,.price-card td:nth-child(n+2){font-size:14px}
+.bilvask-document p,.bilvask-document li{font-size:16px;line-height:1.8}
+.bilvask-document nav li{margin-block:6px}
+.enquiry form>.button:first-of-type{margin-right:12px}
+@media(min-width:651px){.enquiry form>.button+.button{margin-top:0}}
+@media(max-width:650px){.enquiry form>.button:first-of-type{margin-right:0}}
